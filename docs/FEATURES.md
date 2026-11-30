@@ -68,7 +68,6 @@ Planned in [PLAN.md](./PLAN.md#phase-10-v130-an-animated-lap):
 
 ### Not scheduled yet
 
-
 When one of these is picked up, it's planned in [PLAN.md](./PLAN.md) and tracked in [PROGRESS.md](./PROGRESS.md#features) ([WORKFLOW.md](./WORKFLOW.md)).
 
 ### Left over from the MVP
