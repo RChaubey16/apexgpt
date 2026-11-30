@@ -22,7 +22,7 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
 | **Health** | Production smoke test PASS on v1.2.0 (infrastructure 9/9, answers 8/8) · weekly encrypted backup verified by a test restore |
-| **In progress** | Phase 10 (v1.3.0, an animated lap) is planned in [PLAN.md](./PLAN.md); the build starts with F10.1 once the plan's PR is merged |
+| **In progress** | Phase 10 (v1.3.0, a daily answer limit) is planned in [PLAN.md](./PLAN.md), then Phase 11 (v1.4.0, an animated lap); the build starts with F10.1 when the user says to start |
 | **Last updated** | 2026-11-30 |
 
 **What v1.2.0 adds:**
@@ -41,9 +41,9 @@ The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v120).
 
 ## Next up
 
-**Build Phase 10** ([PLAN.md](./PLAN.md)) one feature at a time, starting with **F10.1, the speed model**. Settle its open questions with the user when it starts.
+**Build Phase 10** ([PLAN.md](./PLAN.md)) one feature at a time, starting with **F10.1, the daily answer limit in the API**, once the user says to start. Then **Phase 11**, the animated lap (F11.1's questions are already settled).
 
-After Phase 10, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
+After Phase 11, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
 
 Before shipping a change that affects answers, run the evaluation (`python -m evals run` or `rescore`, judged by one pinned provider) and, after deploying, the production smoke test (`python -m evals smoke`).
 
@@ -53,12 +53,20 @@ Before shipping a change that affects answers, run the evaluation (`python -m ev
 
 Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · ✅ merged · ⛔ blocked.
 
-### Phase 10: v1.3.0, an animated lap ⬜ planned ([plan](./PLAN.md#phase-10-v130-an-animated-lap))
+### Phase 11: v1.4.0, an animated lap ⬜ planned ([plan](./PLAN.md#phase-11-v140-an-animated-lap))
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
-| F10.1 Modelled lap speeds | `feature/lap-speed-model` | | ⬜ | |
-| F10.2 Animated lap | `feature/animated-lap` | | ⬜ | |
+| F11.1 Modelled lap speeds | `feature/lap-speed-model` | | ⬜ | |
+| F11.2 Animated lap | `feature/animated-lap` | | ⬜ | |
+| Deploy, smoke test, tag `v1.4.0` | | | ⬜ | |
+
+### Phase 10: v1.3.0, a daily answer limit ⬜ planned ([plan](./PLAN.md#phase-10-v130-a-daily-answer-limit))
+
+| Feature | Branch | PR | Status | Notes |
+|---|---|---|---|---|
+| F10.1 Daily answer limit (API) | `feature/daily-answer-limit` | | ⬜ | |
+| F10.2 Daily answer limit (chat) | `feature/answer-limit-ui` | | ⬜ | |
 | Deploy, smoke test, tag `v1.3.0` | | | ⬜ | |
 
 ### Phase 9: v1.2.0 ✅ released 2026-11-30 ([plan](./archive/v1.2.0/PLAN.md))

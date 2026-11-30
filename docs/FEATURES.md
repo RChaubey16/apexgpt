@@ -61,9 +61,14 @@ Phase 9 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.2
 
 ## Planned
 
-### Phase 10: an animated lap (v1.3.0)
+### Phase 10: a daily answer limit (v1.3.0)
 
-Planned in [PLAN.md](./PLAN.md#phase-10-v130-an-animated-lap):
+Planned in [PLAN.md](./PLAN.md#phase-10-v130-a-daily-answer-limit):
+- **3 new answers a day per visitor,** counted by IP address and reset at midnight UTC. Cached answers and errors don't count. The chat shows how many are left and when more are available.
+
+### Phase 11: an animated lap (v1.4.0)
+
+Planned in [PLAN.md](./PLAN.md#phase-11-v140-an-animated-lap):
 - **An animated lap** on each circuit's 3D track: a car driving it at a speed modelled from the track's shape (calibrated against the real lap records; F1's own speed data now needs an F1 account), with a live readout of its speed and the turn it's at.
 
 ### Not scheduled yet
