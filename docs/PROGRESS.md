@@ -54,7 +54,7 @@ Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · 
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
-| F9.1 Circuit layout data | `feature/circuit-data` | | 🔍 | `python -m circuits` (in `ingestion/`) writes `backend/app/circuits/layouts/<circuit_id>.json` for the 23 calendar circuits (~280 KB): GeoJSON outlines (bacinger/f1-circuits, MIT, pinned) + NASA SRTM elevation, every ~10 m; curated official turns (`circuits/corners.py`), reviewed by the user. FastF1 dropped: F1's timing archive now needs an account. Marina Bay reversed and drawn flat; Monaco's start moved |
+| F9.1 Circuit layout data | `feature/circuit-data` | #70 | 🔍 | `python -m circuits` (in `ingestion/`) writes `backend/app/circuits/layouts/<circuit_id>.json` for the 23 calendar circuits (~280 KB): GeoJSON outlines (bacinger/f1-circuits, MIT, pinned) + NASA SRTM elevation, every ~10 m; curated official turns (`circuits/corners.py`), reviewed by the user. FastF1 dropped: F1's timing archive now needs an account. Marina Bay reversed and drawn flat; Monaco's start moved |
 | F9.2 Circuits endpoint | `feature/circuit-api` | | ⬜ | |
 | F9.3 3D track viewer | `feature/circuit-3d` | | ⬜ | |
 | F9.4 Circuit pages | `feature/circuit-pages` | | ⬜ | |
