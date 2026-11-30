@@ -48,18 +48,22 @@ Phase 8 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.1
 
 ---
 
+## Shipped in v1.2.0
+
+Phase 9 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.2.0), [plan](./archive/v1.2.0/PLAN.md)):
+- **Circuit pages** (`/circuits`, and one per circuit on the calendar, e.g. `/circuits/yas_marina`), with a **Circuits** tab in the header.
+- **Each track in 3D:** drag to turn it, scroll or pinch to zoom. Heights ×3 on a red curtain, so the climbs read at a glance. The official turns are numbered (with a switch), and a 2D plan shows where 3D isn't available.
+- **Each circuit's race** with a countdown, and its **key figures:** length, turns, direction, height change, and the lap record on the current layout.
+- **Its history** from the 1950–2025 data: first Grand Prix, races held, wins from pole, most wins by driver and by team, and recent winners.
+- **The `/season` next-race card** links to its circuit.
+
+---
+
 ## Planned
 
-### Phase 9: circuits in 3D (v1.2.0)
-
-Planned in [PLAN.md](./PLAN.md#phase-9-v120-circuits-in-3d):
-- A page for every circuit on the current calendar, built around a 3D model of the track that visitors can rotate (open track outlines with NASA terrain elevation, and the official turns).
-- The next-race card on `/season` links to its circuit.
-
-**Follow-up, not scheduled yet:**
-- **An animated lap** on the 3D track: a car driving it at a speed modelled from the track's curvature (F1's real speed data now needs an F1 account).
-
 ### Not scheduled yet
+
+- **An animated lap** on the 3D track: a car driving it at a speed modelled from the track's curvature (F1's real speed data now needs an F1 account).
 
 When one of these is picked up, it's planned in [PLAN.md](./PLAN.md) and tracked in [PROGRESS.md](./PROGRESS.md#features) ([WORKFLOW.md](./WORKFLOW.md)).
 
