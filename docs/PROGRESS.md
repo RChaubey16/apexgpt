@@ -22,7 +22,7 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
 | **Health** | Production smoke test PASS on v1.1.0 (infrastructure 8/8, answers 8/8; one answer after a re-run, see the fallback-cache issue) · weekly encrypted backup verified by a test restore |
-| **In progress** | Phase 9 (v1.2.0, circuits in 3D) is planned in [PLAN.md](./PLAN.md); the build starts with F9.1 once the plan's PR is merged |
+| **In progress** | Phase 9 (v1.2.0, circuits in 3D, [PLAN.md](./PLAN.md)): F9.1, the circuit layout data, is in review |
 | **Last updated** | 2026-11-30 |
 
 **What v1.1.0 adds:**
@@ -38,7 +38,7 @@ The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v110).
 
 ## Next up
 
-**Build Phase 9** ([PLAN.md](./PLAN.md)) one feature at a time, starting with **F9.1, the circuit layout data**. Settle its open questions with the user when it starts.
+**Build Phase 9** ([PLAN.md](./PLAN.md)) one feature at a time. F9.1 is in review; next is **F9.2, the circuits endpoint**. Settle its open questions with the user when it starts.
 
 After Phase 9, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
 
@@ -50,11 +50,11 @@ Before shipping a change that affects answers, run the evaluation (`python -m ev
 
 Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · ✅ merged · ⛔ blocked.
 
-### Phase 9: v1.2.0, circuits in 3D ⬜ planned ([plan](./PLAN.md#phase-9-v120-circuits-in-3d))
+### Phase 9: v1.2.0, circuits in 3D 🟡 in progress ([plan](./PLAN.md#phase-9-v120-circuits-in-3d))
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
-| F9.1 Circuit layout data | `feature/circuit-data` | | ⬜ | |
+| F9.1 Circuit layout data | `feature/circuit-data` | | 🔍 | `python -m circuits` (in `ingestion/`) writes `backend/app/circuits/layouts/<circuit_id>.json` for the 23 calendar circuits (~280 KB): GeoJSON outlines (bacinger/f1-circuits, MIT, pinned) + NASA SRTM elevation, every ~10 m; curated official turns (`circuits/corners.py`), reviewed by the user. FastF1 dropped: F1's timing archive now needs an account. Marina Bay reversed and drawn flat; Monaco's start moved |
 | F9.2 Circuits endpoint | `feature/circuit-api` | | ⬜ | |
 | F9.3 3D track viewer | `feature/circuit-3d` | | ⬜ | |
 | F9.4 Circuit pages | `feature/circuit-pages` | | ⬜ | |
