@@ -20,10 +20,11 @@ describe("navigation", () => {
     expect(navigation([page("chat", true), page("season", false)])).toEqual([]);
   });
 
-  it("lists the chat and the current season page (live since F8.5)", () => {
+  it("lists the chat, the current season and the circuits (live since F9.4)", () => {
     expect(navigation().map((p) => [p.label, p.href])).toEqual([
       ["Chat", "/"],
       ["Current season", "/season"],
+      ["Circuits", "/circuits"],
     ]);
     expect(NAV_ITEMS.every((p) => p.live)).toBe(true);
   });
