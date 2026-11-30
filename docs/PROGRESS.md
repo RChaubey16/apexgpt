@@ -17,13 +17,16 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 
 | | |
 |---|---|
-| **Version** | [v1.1.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.1.0): a new look and the current season (released 2026-11-27) · [v1.0.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.0.0), the MVP (2026-11-26) |
+| **Version** | [v1.2.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.2.0): circuits in 3D (released 2026-11-30) · [v1.1.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.1.0), a new look and the current season (2026-11-27) · [v1.0.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.0.0), the MVP (2026-11-26) |
 | **Live** | https://apexgpt.ruturaj.xyz · API https://apexgpt-api.ruturaj.xyz |
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
-| **Health** | Production smoke test PASS on v1.1.0 (infrastructure 8/8, answers 8/8; one answer after a re-run, see the fallback-cache issue) · weekly encrypted backup verified by a test restore |
-| **In progress** | Phase 9 (v1.2.0, circuits in 3D, [PLAN.md](./PLAN.md)): F9.1–F9.3 merged; F9.4, the circuit pages, is in review |
+| **Health** | Production smoke test PASS on v1.2.0 (infrastructure 9/9, answers 8/8) · weekly encrypted backup verified by a test restore |
+| **In progress** | Nothing: Phase 9 is released. The next phase is planned in [PLAN.md](./PLAN.md) first |
 | **Last updated** | 2026-11-30 |
+
+**What v1.2.0 adds:**
+- Circuit pages: every track on the 2026 calendar in 3D (elevation, numbered turns), with its race, key figures, lap record and history.
 
 **What v1.1.0 adds:**
 - A `/season` page: live 2026 standings with team colours and gaps, the next race with a countdown in the visitor's time zone, and decided champions.
@@ -34,13 +37,13 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 - Follow-ups, corrected false premises, and declined out-of-scope questions.
 - A streaming chat UI with local history, copy and feedback.
 
-The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v110).
+The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v120).
 
 ## Next up
 
-**Build Phase 9** ([PLAN.md](./PLAN.md)) one feature at a time. F9.4 is in review. After it: deploy, run the smoke test and tag `v1.2.0`.
-
-After Phase 9, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
+**Plan the next phase** in [PLAN.md](./PLAN.md) ([WORKFLOW.md](./WORKFLOW.md#planning-a-set-of-features)). Pick from:
+1. **The open issues below,** especially the ones marked ⭐ (they affect answer quality or operations).
+2. **The planned features** in [FEATURES.md](./FEATURES.md#planned), such as the animated lap on the 3D track.
 
 Before shipping a change that affects answers, run the evaluation (`python -m evals run` or `rescore`, judged by one pinned provider) and, after deploying, the production smoke test (`python -m evals smoke`).
 
@@ -50,15 +53,15 @@ Before shipping a change that affects answers, run the evaluation (`python -m ev
 
 Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · ✅ merged · ⛔ blocked.
 
-### Phase 9: v1.2.0, circuits in 3D 🟡 in progress ([plan](./PLAN.md#phase-9-v120-circuits-in-3d))
+### Phase 9: v1.2.0 ✅ released 2026-11-30 ([plan](./archive/v1.2.0/PLAN.md))
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
 | F9.1 Circuit layout data | `feature/circuit-data` | #70 | ✅ | `python -m circuits` (in `ingestion/`) writes `backend/app/circuits/layouts/<circuit_id>.json` for the 23 calendar circuits (~280 KB): GeoJSON outlines (bacinger/f1-circuits, MIT, pinned) + NASA SRTM elevation, every ~10 m; curated official turns (`circuits/corners.py`), reviewed by the user. FastF1 dropped: F1's timing archive now needs an account. Marina Bay reversed and drawn flat; Monaco's start moved |
 | F9.2 Circuits endpoint | `feature/circuit-api` | #71 | ✅ | `GET /api/circuits` (the calendar's circuits, in order, with race dates) and `GET /api/circuits/{circuit_id}` (the 3D layout, this season's race, and facts: first GP, races held, top 3 drivers and teams, last 5 winners, wins from pole, the lap record on the current layout via curated `history.py`). Calendar from the season service's cache; facts cached per circuit; works without Jolpica or the database where it can; `RATE_LIMIT_CIRCUITS`. Smoke test: infrastructure now 9 checks |
 | F9.3 3D track viewer | `feature/circuit-3d` | #72 | ✅ | `TrackView`: three.js + react-three-fiber (no drei), lazy-loaded (242 KB gz chunk); pale tarmac on a red height curtain, kerbs at the numbered turns, chequered start, DOM turn labels with a "Turn numbers" switch, Reset view. Heights ×3, three-quarter camera, slow turn until touched (none with reduced motion). 2D plan from above on the server, while loading, and without WebGL. Preview at `/dev/track` (development only) |
-| F9.4 Circuit pages | `feature/circuit-pages` | #73 | 🔍 | `/circuits` (the calendar as cards, the next race marked) and `/circuits/{id}` (the 3D track, the race countdown or date, key figures with the lap record, the history, credits); a "Circuits" header tab; the `/season` next-race card links to its circuit. 23 pages built ahead, unknown ids a real 404 (`src/proxy.ts`); titles and sitemap entries |
-| Deploy, smoke test, tag `v1.2.0` | | | ⬜ | |
+| F9.4 Circuit pages | `feature/circuit-pages` | #73 | ✅ | `/circuits` (the calendar as cards, the next race marked) and `/circuits/{id}` (the 3D track, the race countdown or date, key figures with the lap record, the history, credits); a "Circuits" header tab; the `/season` next-race card links to its circuit. 23 pages built ahead, unknown ids a real 404 (`src/proxy.ts`); titles and sitemap entries |
+| Deploy, smoke test, tag `v1.2.0` | | | ✅ | Deployed 2026-11-30; smoke test 9/9 and 8/8; the live Yas Marina page renders in 3D; [release](https://github.com/RChaubey16/apexgpt/releases/tag/v1.2.0) |
 
 ### Phase 8: v1.1.0 ✅ released 2026-11-27 ([plan](./archive/v1.1.0/PLAN.md))
 
@@ -110,6 +113,8 @@ Carried over from the MVP (each tag is the feature where the issue was found). �
 - **GitHub disables scheduled workflows** after 60 days without commits. If the weekly backup stops, re-enable it under **Actions**. *(F7.3)*
 
 ### Behaviour worth knowing (by design, for now)
+- **Turn numbers are curated** (`ingestion/circuits/corners.py`), checked against the Wikimedia Commons maps and by the user. Lower confidence: Spa (its map has 20 turns, the official count is 19), Yas Marina (map unnumbered), Madring (new) and Baku's castle section. A changed layout needs its outline, turns and `LAYOUT_SINCE` year updated together. *(F9.1/F9.2)*
+- **Elevation is approximate:** NASA SRTM, smoothed. Marina Bay is drawn flat because the terrain data reads its buildings. *(F9.1)*
 - **The docker compose frontend can serve stale CSS** after git switches branches: its dev server's file watcher misses changes on the bind mount. `docker compose restart frontend` fixes it. *(F8.7)*
 - **Two browser tabs with the same chat open:** the last save wins. *(F5.4)*
 - **The answer cache isn't cleared by a data reload;** entries expire after 24 h. *(F4.4)*
