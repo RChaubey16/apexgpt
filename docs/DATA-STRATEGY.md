@@ -106,6 +106,20 @@ The curated topic list is the most valuable part of the corpus: it targets the "
 
 **Estimated size:** <10 MB.
 
+### 3a. Circuit layouts (F9.1)
+
+The 3D track view's data is **files, not database rows**: one JSON file per circuit on the current calendar in `backend/app/circuits/layouts/` (~280 KB for 23), generated offline and committed.
+
+| | Source | Licence |
+|---|---|---|
+| Centre line, official length | [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) GeoJSON, pinned to one commit | MIT |
+| Elevation | NASA SRTM 30 m via the public [OpenTopoData](https://www.opentopodata.org/) API | Public domain |
+| Turn numbers | Curated in `ingestion/circuits/corners.py`, checked against the maps on Wikimedia Commons | Ours |
+
+- **Regenerate:** `cd ingestion && uv run python -m circuits` (downloads are cached in `data/circuits/`). A new circuit needs a row in `circuits/calendar.py` and its turns in `circuits/corners.py` (`--propose-corners` drafts them).
+- **Each file:** the centre line as `[x, y, z]` in metres, every ~10 m from the start line in the driving direction (x east, y north, z above the lowest point), the numbered turns as indices into it, and the official length, turn count and direction.
+- **F1's own timing data (FastF1) isn't used:** its source, F1's timing archive, now needs an F1 account (checked 2026-11-30).
+
 ---
 
 ## 4. Size Guard

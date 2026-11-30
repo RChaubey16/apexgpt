@@ -13,7 +13,7 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
 - The next-race card on `/season` links to its circuit's page.
 
 **Out of scope:**
-- **The animated lap** (a car driving the track at real speed). It's a follow-up phase ([FEATURES.md](./FEATURES.md#planned)); F9.1 already saves the speed trace it needs.
+- **The animated lap** (a car driving the track). It's a follow-up phase ([FEATURES.md](./FEATURES.md#planned)).
 - **Circuits not on the current calendar** (Imola, Hockenheim, …).
 - **Real-world 3D map tiles** (satellite imagery, buildings): API keys, quotas and a heavy bundle.
 
@@ -24,7 +24,7 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
 
 | ID | Branch | Scope | Commit message |
 |---|---|---|---|
-| F9.1 | `feature/circuit-data` | An **offline generator script** for the calendar's 23 circuits, keyed by Jolpica's `circuit_id`. From FastF1 (the latest weekend's fastest qualifying lap): the centre line in X/Y/Z, resampled and normalised; the corners (number and position); the start/finish line; the lap length; and the speed trace (kept for the animated lap). Circuits FastF1 has no data for fall back to the MIT-licensed GeoJSON outline ([bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)), marked `elevation: false`. The output is small JSON files, committed. Tests: the schema, the loop closes, the length is within a few % of the official one | `feat: add circuit layout data generator` |
+| F9.1 | `feature/circuit-data` | An **offline generator script** for the calendar's 23 circuits, keyed by Jolpica's `circuit_id`: the centre line in X/Y/Z from the MIT-licensed GeoJSON outlines ([bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)) and NASA SRTM elevation (via OpenTopoData); the official turns, curated; the start line; the official length. The output is small JSON files, committed. Tests: the schema, the loop closes, the length is within 3% of the official one, plausible elevation. *(Planned with FastF1; changed when it started, see below)* | `feat: add circuit layout data generator` |
 | F9.2 | `feature/circuit-api` | `GET /api/circuits`: the calendar's circuits with round and date. `GET /api/circuits/{circuit_id}`: the layout plus facts from the 1950–2025 data (first Grand Prix, races held, the most successful drivers and teams, recent winners). A cache, a rate limit, a 404 for an unknown circuit, validated output | `feat: add circuits endpoint` |
 | F9.3 | `feature/circuit-3d` | A standalone `TrackView` component: Three.js through react-three-fiber, lazy-loaded without SSR. The track as a ribbon with F1-red kerbs and sector colours; elevation exaggerated; corner labels; a chequered start line; orbit and zoom, and a slow auto-rotate. A 2D SVG fallback for no WebGL, `prefers-reduced-motion` and tests. Reviewed on its own before a page uses it | `feat: add 3D track viewer` |
 | F9.4 | `feature/circuit-pages` | `/circuits/[id]`: the 3D track, the facts, and this season's race date with a countdown. `/circuits`: the calendar as cards. The `/season` next-race card links to its circuit; navigation, sitemap entries and per-page metadata. Desktop and phone screenshots in the PR | `feat: add circuit pages` |
@@ -38,6 +38,14 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
 - **The animated lap is a follow-up,** not part of this phase.
 - **The track data is built offline and committed.** FastF1 never runs in production, so the backend's 768 MB limit isn't affected, and a FastF1 or F1 timing outage can't break the page.
 - **One standalone component PR (F9.3) before the pages (F9.4),** so the 3D look is reviewed before it's placed, as with the F8.4a/b split.
+- **F9.1, settled when it started (2026-11-30):**
+  - **No FastF1.** F1's timing archive now needs an F1 account (`livetiming.formula1.com/static/…` answers 401; FastF1 3.10 asks for `F1_USERNAME`/`F1_PASSWORD`). The user chose the open sources instead: no login, open licences, re-runnable.
+  - **Outlines:** bacinger/f1-circuits, pinned to commit `fda4a2f`; all 23 circuits are there (Madring as `es-2026`). Their lengths are within ~1% of the official ones. Two needed fixing, found by comparing every outline with its map on Wikimedia Commons: **Marina Bay's** is drawn clockwise (reversed, as the race runs anticlockwise) and **Monaco's** starts near Casino Square (`start_offset` moves it to the line).
+  - **Elevation:** NASA SRTM 30 m through the public OpenTopoData API (sampled every 50 m, cached, ≤ 1 request a second), smoothed over ~250 m. Spa climbs 100 m, Yas Marina 5 m. **Marina Bay is drawn flat:** SRTM reads its buildings (samples jump 0–40 m between neighbours).
+  - **Corners are curated,** not detected: curvature detection matched the official count on only 9 of 23 circuits, because numbering is partly convention. `circuits/corners.py` places each official turn as a fraction of the lap, checked against the Commons maps; the user reviewed a rendered sheet of all 23. Lower confidence: Spa (map has 20 turns, official 19), Yas Marina (map unnumbered), Madring (new) and Baku's castle section.
+  - **No speed trace:** it was to come from FastF1. The animated lap (a follow-up) will model speed from the track's curvature instead.
+  - **The files live in the backend** (`backend/app/circuits/layouts/`, ~280 KB for 23), served by F9.2.
+  - **Credit:** "Track outlines: bacinger/f1-circuits (MIT) · elevation: NASA SRTM via OpenTopoData", on the circuit page (F9.4).
 
 ### Facts checked while planning (2026-11-30)
 
@@ -47,10 +55,6 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
 
 ### Open questions (settled when each feature starts)
 
-- **F9.1:**
-  - Does FastF1 have usable position data for every circuit, in particular `madring` (new in 2026) and `sepang`? Not checked yet; any gaps use the GeoJSON fallback.
-  - FastF1 reads unofficial F1 live-timing data: how should the page credit it?
-  - Where the JSON files live: in the backend (served by F9.2, the leaning) or the frontend's `public/`.
 - **F9.2:** which facts the page shows, and whether a lap record is possible (lap times were left out of the MVP, [DATA-STRATEGY.md](./DATA-STRATEGY.md)).
 - **F9.3:** how much to exaggerate elevation; the camera's starting angle; whether corner labels show on phones.
 - **F9.4:** a "Circuits" navigation entry, or only links from `/season`; URLs by `circuit_id` (`/circuits/yas_marina`) or a friendlier slug (`/circuits/abu-dhabi`).
