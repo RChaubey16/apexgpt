@@ -46,6 +46,13 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
   - **No speed trace:** it was to come from FastF1. The animated lap (a follow-up) will model speed from the track's curvature instead.
   - **The files live in the backend** (`backend/app/circuits/layouts/`, ~280 KB for 23), served by F9.2.
   - **Credit:** "Track outlines: bacinger/f1-circuits (MIT) · elevation: NASA SRTM via OpenTopoData", on the circuit page (F9.4).
+- **F9.2, settled when it started (2026-11-30):**
+  - **Facts (the user chose all four):** the first Grand Prix and the number held; the top 3 drivers and teams by wins; the last 5 winners; how often the pole-sitter (grid 1) won. A shared drive counts for both drivers and once for the team. Madring (first race 2026) has none.
+  - **The lap record counts only the current layout:** a curated "layout since" year per circuit (`backend/app/circuits/history.py`: Albert Park 2022, Yas Marina 2021, Barcelona 2023, Marina Bay 2023, …), and fastest laps exist only from 2004. Checked against the official records for all 22 (e.g. Monaco 1:12.909 Hamilton 2021, Spa 1:44.701 Pérez 2024).
+  - **The calendar comes from the season service's cached Jolpica calendar** (kept in its snapshot, not in `/api/season/current`), so the circuits endpoints add no Jolpica requests. After the finale it moves to the next season once that calendar is published.
+  - **Facts are cached for the process's lifetime** (the data ends with 2025). A database failure leaves them out (`facts_unavailable: true`), isn't cached, and the page isn't cached by browsers either.
+  - **When Jolpica is down,** the list is a 503 but a circuit's page still works, named from the database, with `race: null`. Only a circuit unknown to both (Madring) is then a 503.
+  - **The layouts are validated at startup:** a bad file stops the app instead of reaching a visitor. `RATE_LIMIT_CIRCUITS` (60/minute, 2,000/day) covers both endpoints. The smoke test checks them (infrastructure now 9 checks).
 
 ### Facts checked while planning (2026-11-30)
 
@@ -55,6 +62,5 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
 
 ### Open questions (settled when each feature starts)
 
-- **F9.2:** which facts the page shows, and whether a lap record is possible (lap times were left out of the MVP, [DATA-STRATEGY.md](./DATA-STRATEGY.md)).
 - **F9.3:** how much to exaggerate elevation; the camera's starting angle; whether corner labels show on phones.
 - **F9.4:** a "Circuits" navigation entry, or only links from `/season`; URLs by `circuit_id` (`/circuits/yas_marina`) or a friendlier slug (`/circuits/abu-dhabi`).

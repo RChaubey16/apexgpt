@@ -111,6 +111,9 @@ class Settings(BaseSettings):
     # The current season endpoint (F8.3) is cheap (served from a cache), so
     # its limit only stops floods.
     rate_limit_season: str = "60/minute;2000/day"
+    # The circuits endpoints (F9.2) are cached too (layouts in memory, facts
+    # once per circuit); a visitor browsing circuits makes a few requests each.
+    rate_limit_circuits: str = "60/minute;2000/day"
     # In-memory answer cache (F4.4): entries (0 = off) and seconds each lives.
     answer_cache_size: int = 256
     answer_cache_ttl_seconds: int = 86_400
@@ -235,7 +238,12 @@ class Settings(BaseSettings):
             raise ValueError("SEASON_CACHE_TTL_SECONDS must be between 60 and 3600")
         return value
 
-    @field_validator("rate_limit_chat", "rate_limit_feedback", "rate_limit_season")
+    @field_validator(
+        "rate_limit_chat",
+        "rate_limit_feedback",
+        "rate_limit_season",
+        "rate_limit_circuits",
+    )
     @classmethod
     def _validate_rate_limit(cls, value: str) -> str:
         from app.core.rate_limit import parse_limits
