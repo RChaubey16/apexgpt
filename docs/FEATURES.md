@@ -61,9 +61,12 @@ Phase 9 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.2
 
 ## Planned
 
-### Not scheduled yet
+### Phase 10: an animated lap (v1.3.0)
 
-- **An animated lap** on the 3D track: a car driving it at a speed modelled from the track's curvature (F1's real speed data now needs an F1 account).
+Planned in [PLAN.md](./PLAN.md#phase-10-v130-an-animated-lap):
+- **An animated lap** on each circuit's 3D track: a car driving it at a speed modelled from the track's shape (calibrated against the real lap records; F1's own speed data now needs an F1 account), with a live readout of its speed and the turn it's at.
+
+### Not scheduled yet
 
 When one of these is picked up, it's planned in [PLAN.md](./PLAN.md) and tracked in [PROGRESS.md](./PROGRESS.md#features) ([WORKFLOW.md](./WORKFLOW.md)).
 

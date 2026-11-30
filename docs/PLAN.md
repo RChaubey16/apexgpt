@@ -2,6 +2,48 @@
 
 The features being built now. Each is one branch and one PR, built one at a time ([WORKFLOW.md](./WORKFLOW.md)); progress is tracked in [PROGRESS.md](./PROGRESS.md#features).
 
-**No phase is planned yet.** v1.2.0 (Phase 9) is released; its plan is archived in [archive/v1.2.0/PLAN.md](./archive/v1.2.0/PLAN.md). Earlier plans: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archive/v1.1.0/PLAN.md), and the MVP's in [archive/v1.0.0-mvp/](./archive/v1.0.0-mvp/).
+Earlier plans are archived: Phase 9 (v1.2.0) in [archive/v1.2.0/PLAN.md](./archive/v1.2.0/PLAN.md), Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archive/v1.1.0/PLAN.md), and the MVP's in [archive/v1.0.0-mvp/](./archive/v1.0.0-mvp/).
 
-The next phase is planned here first, from the open issues in [PROGRESS.md](./PROGRESS.md#open-issues) and the ideas in [FEATURES.md](./FEATURES.md#planned).
+---
+
+## Phase 10: v1.3.0, an animated lap
+
+**Goal:**
+- On each circuit page, a car drives a lap of the 3D track at a believable speed: braking for the hairpins, flat out on the straights.
+- A live readout shows its speed and the turn it's at.
+
+**Out of scope:**
+- **Real telemetry:** F1's timing archive needs an F1 account (found in F9.1), so the speed is modelled. The page says so: "modelled from the track's shape", never presented as telemetry.
+- Racing lines, gears and throttle, tyre or fuel effects, and comparing drivers.
+
+**Done when:**
+- v1.3.0 is deployed;
+- the production smoke test passes;
+- the release is tagged.
+
+| ID | Branch | Scope | Commit message |
+|---|---|---|---|
+| F10.1 | `feature/lap-speed-model` | **The speed model,** in the offline generator (`ingestion/circuits`): a quasi-steady-state lap simulation. Each point's top speed is set by the corner's radius (grip); a forward pass applies acceleration and a backward pass braking. One set of car parameters for every circuit, calibrated against the lap records on the current layouts (F9.2). Each layout file gains a speed for every point and a modelled lap time (schema v2). The 23 files are regenerated, and the backend accepts v2. Tests: the model on simple shapes, and every circuit's modelled lap within a set tolerance of its record | `feat: add a modelled speed profile to the circuit layouts` |
+| F10.2 | `feature/animated-lap` | **The animation** in `TrackView` (F9.3): a car marker with a short trail driving the ribbon at the modelled speed; Play/Pause; a readout (speed, lap time, the current turn); the car also moves on the 2D plan; no autoplay with reduced motion. Desktop and phone screenshots in the PR | `feat: add an animated lap to the track view` |
+
+**After F10.2:** deploy, run the smoke test, and tag `v1.3.0` with a GitHub Release.
+
+### Decided
+
+- **The speed is computed offline, not in the browser:** one model, tested in Python against the real lap records, shipped as data. The browser only plays it back.
+- **Calibrated, not hand-tuned per circuit:** one set of parameters for all 23 circuits, so no circuit is fudged to match its record.
+- **Two features:** the data first (F10.1), then the animation (F10.2), so the speeds are checked before anything draws them.
+
+### Facts checked while planning (2026-11-30)
+
+- **Each layout already has what the model needs:** the centre line every ~10 m (from which corner radii follow), the official length and the turns (F9.1).
+- **Lap records on the current layouts exist for 22 circuits** (`GET /api/circuits/{id}`, F9.2), from 1:05.619 (Red Bull Ring) to 1:44.701 (Spa). Madring has none (first raced in 2026).
+
+### Open questions (settled when each feature starts)
+
+- **F10.1:** the calibration tolerance (the leaning: every modelled lap within about ±7% of its record); whether elevation affects speed (uphill slower) or only corners do; where the lap records come from for the calibration (the database, or a committed table).
+- **F10.2:**
+  - Playback speed: real time (a lap takes 1:05–1:47), sped up (e.g. ×4), or a choice.
+  - Starting: automatically when the page opens, or on a button press.
+  - Camera: the current orbit view with the car moving through it, or a chase camera following the car.
+  - Extras: the track coloured by speed (a heat map); a small speed-trace chart under the track; the modelled lap time beside the real lap record.
