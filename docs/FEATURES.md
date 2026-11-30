@@ -50,6 +50,15 @@ Phase 8 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.1
 
 ## Planned
 
+### Phase 9: circuits in 3D (v1.2.0)
+
+Planned in [PLAN.md](./PLAN.md#phase-9-v120-circuits-in-3d):
+- A page for every circuit on the current calendar, built around a 3D model of the track that visitors can rotate (layout and elevation from FastF1).
+- The next-race card on `/season` links to its circuit.
+
+**Follow-up, not scheduled yet:**
+- **An animated lap** on the 3D track: a car driving it at real speed, from the fastest lap's speed trace (already saved by F9.1).
+
 ### Not scheduled yet
 
 When one of these is picked up, it's planned in [PLAN.md](./PLAN.md) and tracked in [PROGRESS.md](./PROGRESS.md#features) ([WORKFLOW.md](./WORKFLOW.md)).
