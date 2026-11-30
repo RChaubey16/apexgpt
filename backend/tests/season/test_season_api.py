@@ -1,5 +1,7 @@
 """GET /api/season/current (F8.3), with the service on a fake Jolpica."""
 
+import datetime as dt
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -11,11 +13,18 @@ from app.season.service import SeasonService
 from tests.conftest import make_settings
 from tests.season.fakes import FakeJolpica, in_season
 
+# Before in_season()'s next race (round 2, 2026-11-29 16:00 UTC), whatever the
+# real date is.
+NOW = dt.datetime(2026, 11, 27, 9, 0, tzinfo=dt.UTC)
+
 
 def client_for(fake: FakeJolpica, **settings: object) -> TestClient:
     app = create_app(make_settings(environment="test", **settings))
     app.state.season_service = SeasonService(
-        "https://api.jolpi.ca/ergast/f1", 600, transport=fake.transport
+        "https://api.jolpi.ca/ergast/f1",
+        600,
+        transport=fake.transport,
+        now=lambda: NOW,
     )
     return TestClient(app)
 
