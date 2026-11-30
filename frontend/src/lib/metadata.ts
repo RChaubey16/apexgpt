@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { APP_DESCRIPTION, APP_NAME, APP_TITLE } from "@/lib/brand";
+import { CIRCUITS } from "@/lib/circuits";
 
 /**
  * Site-wide metadata (F8.2), used by the root layout. Pages add their own
@@ -57,5 +58,27 @@ export const seasonMetadata: Metadata = {
     "The current Formula 1 season: the drivers' and constructors' standings, and the next race with a countdown and its sessions in your time zone.",
 };
 
+/** The circuits list (F9.4): "Circuits · ApexGPT". */
+export const circuitsMetadata: Metadata = {
+  ...pageMetadata("/circuits"),
+  title: "Circuits",
+  description:
+    "Every circuit on this season's Formula 1 calendar, with its race date. Open one to see the track in 3D and its history.",
+};
+
+/** A circuit's page (F9.4): "Yas Marina in 3D · ApexGPT". */
+export function circuitMetadata(id: string, name: string): Metadata {
+  return {
+    ...pageMetadata(`/circuits/${id}`),
+    title: `${name} in 3D`,
+    description: `${name}: the track in 3D with its elevation and numbered turns, this season's race, and its Formula 1 history since its first Grand Prix.`,
+  };
+}
+
 /** The pages listed in /sitemap.xml. Add new pages here. */
-export const SITEMAP_PAGES: readonly string[] = ["/", "/season"];
+export const SITEMAP_PAGES: readonly string[] = [
+  "/",
+  "/season",
+  "/circuits",
+  ...CIRCUITS.map((c) => `/circuits/${c.id}`),
+];

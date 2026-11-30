@@ -59,6 +59,11 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
   - **Three.js and react-three-fiber only, no drei:** orbit controls come with three, and turn labels are DOM elements placed over the canvas each frame (crisp Titillium). The 3D code is one 242 KB (gzipped) chunk that loads only where a track view appears.
   - **2D first:** the plan from above renders on the server, in tests and while the 3D code loads; it stays when WebGL isn't available or its context is lost. Reduced motion keeps 3D but drops the slow turn.
   - **Reviewed on its own** at `/dev/track?circuit=…` (development only: a 404 in production builds).
+- **F9.4, settled when it started (2026-11-30):**
+  - **Navigation:** a third header tab, **Circuits**; the `/season` next-race card also links to its circuit ("See the track in 3D").
+  - **URLs by Jolpica's id:** `/circuits/yas_marina`. The 23 pages are built ahead (`CIRCUITS` in `src/lib/circuits.ts`; a test keeps it in step with the backend's layout files), with their own titles ("Yas Marina in 3D") and sitemap entries.
+  - **Unknown ids are a real 404:** a small proxy (`src/proxy.ts`) answers before rendering, because with `cacheComponents` the first request for an unknown id was otherwise a streamed "not found" with a 200 status.
+  - **`/circuits`:** the calendar as cards; the next race has the red edge. **A circuit's page:** the track beside the race (the boxed countdown, now shared with `/season`, or the date once raced) and the key figures (length, turns, direction, height change, lap record), then the history and the data credits.
 
 ### Facts checked while planning (2026-11-30)
 
@@ -67,5 +72,3 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
 - **`GET /api/season/current` already returns the next race's `circuit_id`** (`CircuitInfo` in `backend/app/season/service.py`), so the link from `/season` needs no backend change.
 
 ### Open questions (settled when each feature starts)
-
-- **F9.4:** a "Circuits" navigation entry, or only links from `/season`; URLs by `circuit_id` (`/circuits/yas_marina`) or a friendlier slug (`/circuits/abu-dhabi`).

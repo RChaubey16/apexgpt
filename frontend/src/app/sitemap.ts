@@ -9,6 +9,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return SITEMAP_PAGES.map((path) => ({
     url: `${site}${path}`,
     changeFrequency: "monthly",
-    priority: path === "/" ? 1 : 0.8,
+    priority: path === "/" ? 1 : path.split("/").length > 2 ? 0.6 : 0.8,
   }));
 }

@@ -59,6 +59,22 @@ describe("SeasonView", () => {
     expect(within(race).getByText("Times in UTC.")).toBeInTheDocument();
   });
 
+  it("links the next race to its circuit's page (F9.4)", async () => {
+    view(loads(snapshot()));
+    const race = await screen.findByRole("region", { name: "Qatar Grand Prix" });
+    expect(
+      within(race).getByRole("link", { name: "See the track in 3D" }),
+    ).toHaveAttribute("href", "/circuits/losail");
+  });
+
+  it("has no circuit link for a circuit without a page", async () => {
+    const season = snapshot();
+    season.next_race!.circuit.circuit_id = "imola";
+    view(loads(season));
+    const race = await screen.findByRole("region", { name: "Qatar Grand Prix" });
+    expect(within(race).queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("lists the drivers as a tower: position, name, team, gap and points", async () => {
     view(loads(snapshot()));
 

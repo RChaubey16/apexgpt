@@ -108,6 +108,6 @@ describe("the season page's metadata (F8.5)", () => {
   });
 
   it("is in the sitemap", () => {
-    expect(SITEMAP_PAGES).toEqual(["/", "/season"]);
+    expect(SITEMAP_PAGES.slice(0, 3)).toEqual(["/", "/season", "/circuits"]);
   });
 });

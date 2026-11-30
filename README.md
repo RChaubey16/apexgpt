@@ -83,7 +83,7 @@ flowchart LR
   circuitgen -- "committed JSON" --> circuits
 ```
 
-- **Frontend (`frontend/`):** the chat UI and the season page. The browser calls the API directly (`NEXT_PUBLIC_API_URL`) and reads the chat answer as a stream of Server-Sent Events.
+- **Frontend (`frontend/`):** the chat UI, the season page, and the circuit pages with each track in 3D (three.js, loaded only on those pages). The browser calls the API directly (`NEXT_PUBLIC_API_URL`) and reads the chat answer as a stream of Server-Sent Events.
 - **Answer orchestrator (`backend/app/answer`):** turns a follow-up into a standalone question, finds the drivers, teams and circuits it names, and gives the LLM two tools. It runs up to 3 tool rounds and 4 tool calls, then streams the answer, keeping only the citations that point to real sources. A repeated question is replayed from an in-memory cache without calling the LLM.
 - **`query_stats` (`backend/app/tools/stats.py`):** runs SQL that the LLM writes. Postgres's own parser checks the query against allowlists, the checked tree is turned back into SQL with a row limit, and it runs in a read-only transaction as a role that can only read the four stats views.
 - **`search_f1_knowledge` (`backend/app/tools/knowledge.py`):** combines vector, full-text and article-level search with Reciprocal Rank Fusion, reranks the 10 candidates with a cross-encoder, and keeps the top 5 as sources `S1`, `S2`, … The embedding and reranking models (fastembed, ONNX) run on the API's CPU and are built into the production image.
