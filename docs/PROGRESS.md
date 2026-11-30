@@ -22,7 +22,7 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
 | **Health** | Production smoke test PASS on v1.1.0 (infrastructure 8/8, answers 8/8; one answer after a re-run, see the fallback-cache issue) · weekly encrypted backup verified by a test restore |
-| **In progress** | Phase 9 (v1.2.0, circuits in 3D, [PLAN.md](./PLAN.md)): F9.1 merged; F9.2, the circuits endpoint, is in review |
+| **In progress** | Phase 9 (v1.2.0, circuits in 3D, [PLAN.md](./PLAN.md)): F9.1 and F9.2 merged; F9.3, the 3D track viewer, is in review |
 | **Last updated** | 2026-11-30 |
 
 **What v1.1.0 adds:**
@@ -38,7 +38,7 @@ The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v110).
 
 ## Next up
 
-**Build Phase 9** ([PLAN.md](./PLAN.md)) one feature at a time. F9.2 is in review; next is **F9.3, the 3D track viewer**. Settle its open questions with the user when it starts.
+**Build Phase 9** ([PLAN.md](./PLAN.md)) one feature at a time. F9.3 is in review; next is **F9.4, the circuit pages**. Settle its open questions with the user when it starts.
 
 After Phase 9, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
 
@@ -55,8 +55,8 @@ Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
 | F9.1 Circuit layout data | `feature/circuit-data` | #70 | ✅ | `python -m circuits` (in `ingestion/`) writes `backend/app/circuits/layouts/<circuit_id>.json` for the 23 calendar circuits (~280 KB): GeoJSON outlines (bacinger/f1-circuits, MIT, pinned) + NASA SRTM elevation, every ~10 m; curated official turns (`circuits/corners.py`), reviewed by the user. FastF1 dropped: F1's timing archive now needs an account. Marina Bay reversed and drawn flat; Monaco's start moved |
-| F9.2 Circuits endpoint | `feature/circuit-api` | #71 | 🔍 | `GET /api/circuits` (the calendar's circuits, in order, with race dates) and `GET /api/circuits/{circuit_id}` (the 3D layout, this season's race, and facts: first GP, races held, top 3 drivers and teams, last 5 winners, wins from pole, the lap record on the current layout via curated `history.py`). Calendar from the season service's cache; facts cached per circuit; works without Jolpica or the database where it can; `RATE_LIMIT_CIRCUITS`. Smoke test: infrastructure now 9 checks |
-| F9.3 3D track viewer | `feature/circuit-3d` | | ⬜ | |
+| F9.2 Circuits endpoint | `feature/circuit-api` | #71 | ✅ | `GET /api/circuits` (the calendar's circuits, in order, with race dates) and `GET /api/circuits/{circuit_id}` (the 3D layout, this season's race, and facts: first GP, races held, top 3 drivers and teams, last 5 winners, wins from pole, the lap record on the current layout via curated `history.py`). Calendar from the season service's cache; facts cached per circuit; works without Jolpica or the database where it can; `RATE_LIMIT_CIRCUITS`. Smoke test: infrastructure now 9 checks |
+| F9.3 3D track viewer | `feature/circuit-3d` | #72 | 🔍 | `TrackView`: three.js + react-three-fiber (no drei), lazy-loaded (242 KB gz chunk); pale tarmac on a red height curtain, kerbs at the numbered turns, chequered start, DOM turn labels with a "Turn numbers" switch, Reset view. Heights ×3, three-quarter camera, slow turn until touched (none with reduced motion). 2D plan from above on the server, while loading, and without WebGL. Preview at `/dev/track` (development only) |
 | F9.4 Circuit pages | `feature/circuit-pages` | | ⬜ | |
 | Deploy, smoke test, tag `v1.2.0` | | | ⬜ | |
 

@@ -53,6 +53,12 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
   - **Facts are cached for the process's lifetime** (the data ends with 2025). A database failure leaves them out (`facts_unavailable: true`), isn't cached, and the page isn't cached by browsers either.
   - **When Jolpica is down,** the list is a 503 but a circuit's page still works, named from the database, with `race: null`. Only a circuit unknown to both (Madring) is then a 503.
   - **The layouts are validated at startup:** a bad file stops the app instead of reaching a visitor. `RATE_LIMIT_CIRCUITS` (60/minute, 2,000/day) covers both endpoints. The smoke test checks them (infrastructure now 9 checks).
+- **F9.3, settled when it started (2026-11-30),** chosen from screenshots of the options:
+  - **Heights ×3** (the caption says so), the **three-quarter camera** (38° above the ground, from the south-east), and **turn numbers on, with a "Turn numbers" switch** (on phones they crowd tight sections such as Spa 3–5).
+  - **The look:** a pale tarmac ribbon on a red curtain that fades to the ground, so every climb reads at a glance; red-and-white kerbs at the numbered turns; a chequered start line; a faint grid. No sector colours: the data has no sector boundaries.
+  - **Three.js and react-three-fiber only, no drei:** orbit controls come with three, and turn labels are DOM elements placed over the canvas each frame (crisp Titillium). The 3D code is one 242 KB (gzipped) chunk that loads only where a track view appears.
+  - **2D first:** the plan from above renders on the server, in tests and while the 3D code loads; it stays when WebGL isn't available or its context is lost. Reduced motion keeps 3D but drops the slow turn.
+  - **Reviewed on its own** at `/dev/track?circuit=…` (development only: a 404 in production builds).
 
 ### Facts checked while planning (2026-11-30)
 
@@ -62,5 +68,4 @@ Earlier plans are archived: Phase 8 (v1.1.0) in [archive/v1.1.0/PLAN.md](./archi
 
 ### Open questions (settled when each feature starts)
 
-- **F9.3:** how much to exaggerate elevation; the camera's starting angle; whether corner labels show on phones.
 - **F9.4:** a "Circuits" navigation entry, or only links from `/season`; URLs by `circuit_id` (`/circuits/yas_marina`) or a friendlier slug (`/circuits/abu-dhabi`).
