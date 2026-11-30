@@ -37,6 +37,98 @@ docs/        Plans, data strategy and progress tracker
 data/        Downloads, caches and models (git-ignored)
 ```
 
+## Architecture
+
+```mermaid
+flowchart LR
+  browser["Browser"]
+  web["Frontend<br/>Next.js"]
+
+  subgraph api["API (FastAPI)"]
+    orch["Answer orchestrator<br/>follow-ups, entity hints,<br/>answer cache, citation checks"]
+    stats["query_stats<br/>SQL guard"]
+    knowledge["search_f1_knowledge<br/>hybrid search + reranker<br/>(fastembed, CPU)"]
+    feedback["Feedback store"]
+    season["Season service<br/>10-minute cache"]
+  end
+
+  llm["LLM providers<br/>Groq → Gemini → OpenRouter"]
+  pg[("Postgres + pgvector")]
+  jolpica["Jolpica-F1 API"]
+
+  subgraph ingestion["Ingestion (offline)"]
+    structured["structured<br/>Jolpica-F1 dump, 1950–2025"]
+    narrative["narrative<br/>Wikipedia: fetch, clean,<br/>chunk, embed"]
+  end
+
+  browser -- "pages" --> web
+  browser -- "POST /api/chat<br/>(Server-Sent Events)" --> orch
+  browser -- "POST /api/feedback" --> feedback
+  browser -- "GET /api/season/current" --> season
+  orch -- "messages and tools,<br/>streamed replies" --> llm
+  orch --> stats
+  orch --> knowledge
+  orch -- "driver, team and<br/>circuit names" --> pg
+  stats -- "SELECT on the stats views<br/>(read-only role)" --> pg
+  knowledge -- "vector + full-text search<br/>over Wikipedia chunks" --> pg
+  feedback -- "ratings, kept 90 days" --> pg
+  season -- "standings, next race" --> jolpica
+  structured -- "races, results, aliases" --> pg
+  narrative -- "chunks and embeddings" --> pg
+```
+
+- **Frontend (`frontend/`):** the chat UI and the season page. The browser calls the API directly (`NEXT_PUBLIC_API_URL`) and reads the chat answer as a stream of Server-Sent Events.
+- **Answer orchestrator (`backend/app/answer`):** turns a follow-up into a standalone question, finds the drivers, teams and circuits it names, and gives the LLM two tools. It runs up to 3 tool rounds and 4 tool calls, then streams the answer, keeping only the citations that point to real sources. A repeated question is replayed from an in-memory cache without calling the LLM.
+- **`query_stats` (`backend/app/tools/stats.py`):** runs SQL that the LLM writes. Postgres's own parser checks the query against allowlists, the checked tree is turned back into SQL with a row limit, and it runs in a read-only transaction as a role that can only read the four stats views.
+- **`search_f1_knowledge` (`backend/app/tools/knowledge.py`):** combines vector, full-text and article-level search with Reciprocal Rank Fusion, reranks the 10 candidates with a cross-encoder, and keeps the top 5 as sources `S1`, `S2`, … The embedding and reranking models (fastembed, ONNX) run on the API's CPU and are built into the production image.
+- **LLM providers (`backend/app/llm`):** Groq, Gemini and OpenRouter, all through the OpenAI SDK. If one fails, the next is tried.
+- **Postgres + pgvector** stores the race data from 1950 to 2025, name aliases, Wikipedia chunks with their embeddings, and feedback. Docker runs it locally; Neon runs it in production.
+- **Season service (`backend/app/season`):** fetches the current season's standings and next race live from Jolpica-F1 and caches them for 10 minutes. If Jolpica is down, it serves the last data it fetched. The chat's own data still ends with 2025.
+- **Ingestion (`ingestion/`):** offline pipelines that load the data. The API never writes race data or articles.
+- Per-IP rate limits apply to the chat, feedback and season endpoints. They are kept in memory, because there is one API process.
+
+### A question's life
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant A as API
+  participant L as LLM providers
+  participant P as Postgres
+
+  B->>A: POST /api/chat {question, history}
+  A->>A: check the rate limit and the body
+  opt history sent
+    A->>L: rewrite the follow-up as a standalone question
+    A-->>B: question event
+  end
+  alt question in the answer cache
+    A-->>B: replay the recorded events (no LLM, no tools)
+  else new question
+    A->>P: find the drivers, teams and circuits named
+    loop until the model answers (at most 3 tool rounds and 4 calls)
+      A->>L: question, name hints and the tool definitions
+      L-->>A: tool calls
+      alt query_stats
+        A->>A: validate the SQL against the allowlists
+        A->>P: read-only SELECT on the stats views
+        A-->>B: tool and table events
+      else search_f1_knowledge
+        A->>P: vector + full-text search, 10 candidates
+        A->>A: rerank and keep the top 5 as S1 to S5
+        A-->>B: tool event
+      end
+    end
+    A->>L: the tool results
+    L-->>A: the answer, streamed
+    A-->>B: token and citation events
+  end
+  A-->>B: done {provider, model, sources, cached}
+```
+
+The answer streams as it is written. A citation marker is held back until it is complete, then normalised to `[S3]` or dropped if it names no source, so the UI never shows a citation without its source. When a tool fails (for example, the SQL is rejected or the database is down), the error goes back to the LLM as a message it can act on, and the answer is not cached. The API returns an `error` event only when no provider can answer.
+
 ## Local setup
 
 ### Prerequisites
