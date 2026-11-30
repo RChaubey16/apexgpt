@@ -6,8 +6,10 @@
 1. Infrastructure: the frontend page and its /api/health; the backend's
    /health (environment production), /health/ready (and its latency: the first
    call after 5+ idle minutes includes Neon waking up), /docs hidden, and CORS
-   allowing the frontend's origin and nothing else, and /api/season/current
-   (F8.3) serving fresh standings from Jolpica.
+   allowing the frontend's origin and nothing else, /api/season/current
+   (F8.3) serving fresh standings from Jolpica, and /api/circuits (F9.2)
+   listing the calendar, with one circuit's page carrying its 3D layout and
+   facts from the database.
 2. Answers: the golden questions marked `smoke: true`, asked through
    POST /api/chat and scored with the deterministic checks (answer values,
    tools, sources, follow-up rewrites). No LLM judge: the result is repeatable
@@ -249,6 +251,31 @@ def infra_checks(
             )
         return InfraCheck("backend /api/season/current", ok, detail)
 
+    def circuits() -> InfraCheck:
+        r = client.get(f"{api}/api/circuits")
+        listed = _json(r).get("circuits")
+        if r.status_code != 200 or not isinstance(listed, list) or not listed:
+            return InfraCheck("backend /api/circuits", False, f"HTTP {r.status_code}")
+        # The season's final race: it's in the 1950–2025 data (a new venue
+        # usually opens a season, not closes it).
+        circuit_id = listed[-1].get("circuit_id")
+        page = client.get(f"{api}/api/circuits/{circuit_id}")
+        body = _json(page)
+        layout = body.get("layout") or {}
+        ok = (
+            page.status_code == 200
+            and len(layout.get("points") or []) >= 100
+            and isinstance(body.get("facts"), dict)
+            and body.get("facts_unavailable") is False
+            and _json(r).get("stale") is False
+        )
+        detail = (
+            f"HTTP {r.status_code}, {len(listed)} circuits; {circuit_id}: "
+            f"HTTP {page.status_code}, {len(layout.get('points') or [])} points, "
+            f"facts {'yes' if isinstance(body.get('facts'), dict) else 'no'}"
+        )
+        return InfraCheck("backend /api/circuits", ok, detail)
+
     def page() -> InfraCheck:
         r = client.get(f"{frontend}/")
         return InfraCheck(
@@ -271,6 +298,7 @@ def infra_checks(
         ("CORS allows the frontend", cors_allowed),
         ("CORS refuses other origins", cors_refused),
         ("backend /api/season/current", season),
+        ("backend /api/circuits", circuits),
         ("frontend page", page),
         ("frontend /api/health", frontend_health),
     ):

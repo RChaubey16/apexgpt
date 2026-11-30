@@ -148,6 +148,15 @@ SEASON = {
     "next_race": {"name": "Qatar Grand Prix"}, "stale": False,
 }  # fmt: skip
 
+CIRCUITS = {
+    "season": 2026, "stale": False,
+    "circuits": [{"circuit_id": "madring"}, {"circuit_id": "yas_marina"}],
+}  # fmt: skip
+CIRCUIT = {
+    "circuit_id": "yas_marina", "layout": {"points": [[0, 0, 0]] * 526},
+    "facts": {"grands_prix": 17}, "facts_unavailable": False, "stale": False,
+}  # fmt: skip
+
 
 def site(**overrides):  # noqa: ANN003, ANN201
     """A fake production site; overrides replace a path's response."""
@@ -175,6 +184,10 @@ def site(**overrides):  # noqa: ANN003, ANN201
                 return httpx.Response(200, text=ANSWER)
             if request.url.path == "/api/season/current":
                 return httpx.Response(200, json=SEASON)
+            if request.url.path == "/api/circuits":
+                return httpx.Response(200, json=CIRCUITS)
+            if request.url.path == "/api/circuits/yas_marina":
+                return httpx.Response(200, json=CIRCUIT)
             return httpx.Response(404)
         if request.url.host == fe_host:
             if request.url.path == "/api/health":
@@ -193,10 +206,14 @@ def test_infra_checks_pass_on_a_healthy_site() -> None:
     assert [c.name for c in checks][0] == "backend /health/ready"  # first: wakes Neon
     assert all(c.ok for c in checks), [c for c in checks if not c.ok]
     assert ready == 0.5
-    assert len(checks) == 8
+    assert len(checks) == 9
     season = next(c for c in checks if c.name == "backend /api/season/current")
     assert season.detail == (
         "HTTP 200, 2026 after round 21, next Qatar Grand Prix, stale False"
+    )
+    circuits = next(c for c in checks if c.name == "backend /api/circuits")
+    assert circuits.detail == (
+        "HTTP 200, 2 circuits; yas_marina: HTTP 200, 526 points, facts yes"
     )
 
 
@@ -256,6 +273,38 @@ def test_infra_checks_pass_on_a_healthy_site() -> None:
             "backend /api/season/current",
         ),
         (
+            {
+                "GET api.apexgpt.example/api/circuits": lambda r: httpx.Response(
+                    503, json={"detail": "unavailable"}
+                )
+            },
+            "backend /api/circuits",
+        ),
+        (
+            {
+                "GET api.apexgpt.example/api/circuits": lambda r: httpx.Response(
+                    200, json={**CIRCUITS, "circuits": []}
+                )
+            },
+            "backend /api/circuits",
+        ),
+        (
+            {
+                "GET api.apexgpt.example/api/circuits/yas_marina": lambda r: (
+                    httpx.Response(200, json={**CIRCUIT, "facts_unavailable": True})
+                )
+            },
+            "backend /api/circuits",
+        ),
+        (
+            {
+                "GET api.apexgpt.example/api/circuits/yas_marina": lambda r: (
+                    httpx.Response(404, json={"detail": "No such circuit"})
+                )
+            },
+            "backend /api/circuits",
+        ),
+        (
             {"GET apexgpt.example/api/health": lambda r: httpx.Response(502)},
             "frontend /api/health",
         ),
@@ -312,7 +361,7 @@ def test_a_whole_run_paces_questions_and_scores_them() -> None:
     assert any("FAIL stats-b" in line and "(cached)" in line for line in lines)
 
     text = render(report, "2026-11-26T10:00:00+00:00")
-    assert "**FAIL**: infrastructure 8/8, answers 1/2" in text
+    assert "**FAIL**: infrastructure 9/9, answers 1/2" in text
     assert "| `stats-a` | ok |" in text
     assert "answer: missing ['104']" in text
     assert "## Failed answers" in text

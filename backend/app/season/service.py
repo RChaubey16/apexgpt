@@ -23,6 +23,8 @@ Which season, and the off-season:
 - The next race is the first race not finished yet (its start + RACE_HOURS),
   so a race stays "next" while it runs. After the finale it's the next
   season's opener once that calendar is published, None until then.
+- `calendar` (not in the response, for the circuits endpoint, F9.2): the
+  current season's races, or the next season's once the next race is in it.
 """
 
 from __future__ import annotations
@@ -123,6 +125,17 @@ class Champions(BaseModel):
     constructor_id: str | None
 
 
+class CalendarRace(BaseModel):
+    season: int
+    round: int
+    name: str
+    circuit: CircuitInfo
+    date: dt.date
+    start: dt.datetime | None = Field(
+        description="UTC; None while the time isn't published"
+    )
+
+
 class SeasonSnapshot(BaseModel):
     season: int = Field(description="The season the standings are for")
     round: int | None = Field(description="Standings after this round")
@@ -136,6 +149,8 @@ class SeasonSnapshot(BaseModel):
     stale: bool = Field(
         default=False, description="Jolpica is unreachable; this is the last data"
     )
+    # For the circuits endpoint (F9.2); left out of /api/season/current.
+    calendar: list[CalendarRace] = Field(default_factory=list, exclude=True)
 
 
 # --- building it ----------------------------------------------------------------------
@@ -178,19 +193,34 @@ def next_race(calendar: Calendar | None, now: dt.datetime) -> Race | None:
     return next((race for race in calendar.races if not _finished(race, now)), None)
 
 
-def _next_race_info(race: Race) -> NextRace:
+def _circuit_info(race: Race) -> CircuitInfo:
     c = race.circuit
+    return CircuitInfo(
+        circuit_id=c.circuit_id,
+        name=c.name,
+        locality=c.location.locality,
+        country=c.location.country,
+    )
+
+
+def _calendar_race(race: Race) -> CalendarRace:
+    return CalendarRace(
+        season=race.season,
+        round=race.round,
+        name=race.name,
+        circuit=_circuit_info(race),
+        date=race.date,
+        start=race.schedule.start,
+    )
+
+
+def _next_race_info(race: Race) -> NextRace:
     return NextRace(
         season=race.season,
         round=race.round,
         name=race.name,
         url=race.url,
-        circuit=CircuitInfo(
-            circuit_id=c.circuit_id,
-            name=c.name,
-            locality=c.location.locality,
-            country=c.location.country,
-        ),
+        circuit=_circuit_info(race),
         date=race.date,
         start=race.schedule.start,
         sessions=[
@@ -253,6 +283,7 @@ async def build_snapshot(client: JolpicaClient, now: dt.datetime) -> SeasonSnaps
         raise JolpicaError("driver and constructor standings are rounds apart")
 
     upcoming = next_race(calendar, now)
+    shown = calendar
     total_rounds: int | None = len(calendar.races)
     if drivers.round is None:
         # A new season with no races yet: the previous season's final standings.
@@ -271,7 +302,10 @@ async def build_snapshot(client: JolpicaClient, now: dt.datetime) -> SeasonSnaps
         # scored still counts, which errs towards "not decided".
         remaining = [race for race in calendar.races if race.round > drivers.round]
         if upcoming is None:
-            upcoming = next_race(await client.calendar(str(calendar.season + 1)), now)
+            following = await client.calendar(str(calendar.season + 1))
+            upcoming = next_race(following, now)
+            if upcoming is not None and following is not None:
+                shown = following
 
     driver_left, team_left = points_left(remaining)
     top_driver = champion(drivers.entries, driver_left, complete)
@@ -290,6 +324,7 @@ async def build_snapshot(client: JolpicaClient, now: dt.datetime) -> SeasonSnaps
             constructor_id=top_team.constructor.constructor_id if top_team else None,
         ),
         fetched_at=now,
+        calendar=[_calendar_race(race) for race in shown.races],
     )
 
 

@@ -50,6 +50,7 @@ flowchart LR
     knowledge["search_f1_knowledge<br/>hybrid search + reranker<br/>(fastembed, CPU)"]
     feedback["Feedback store"]
     season["Season service<br/>10-minute cache"]
+    circuits["Circuit service<br/>3D layouts + facts"]
   end
 
   llm["LLM providers<br/>Groq → Gemini → OpenRouter"]
@@ -59,12 +60,14 @@ flowchart LR
   subgraph ingestion["Ingestion (offline)"]
     structured["structured<br/>Jolpica-F1 dump, 1950–2025"]
     narrative["narrative<br/>Wikipedia: fetch, clean,<br/>chunk, embed"]
+    circuitgen["circuits<br/>track outlines + terrain<br/>→ layout files"]
   end
 
   browser -- "pages" --> web
   browser -- "POST /api/chat<br/>(Server-Sent Events)" --> orch
   browser -- "POST /api/feedback" --> feedback
   browser -- "GET /api/season/current" --> season
+  browser -- "GET /api/circuits" --> circuits
   orch -- "messages and tools,<br/>streamed replies" --> llm
   orch --> stats
   orch --> knowledge
@@ -73,8 +76,11 @@ flowchart LR
   knowledge -- "vector + full-text search<br/>over Wikipedia chunks" --> pg
   feedback -- "ratings, kept 90 days" --> pg
   season -- "standings, next race" --> jolpica
+  circuits -- "the calendar" --> season
+  circuits -- "circuit history<br/>(1950–2025)" --> pg
   structured -- "races, results, aliases" --> pg
   narrative -- "chunks and embeddings" --> pg
+  circuitgen -- "committed JSON" --> circuits
 ```
 
 - **Frontend (`frontend/`):** the chat UI and the season page. The browser calls the API directly (`NEXT_PUBLIC_API_URL`) and reads the chat answer as a stream of Server-Sent Events.
@@ -84,8 +90,9 @@ flowchart LR
 - **LLM providers (`backend/app/llm`):** Groq, Gemini and OpenRouter, all through the OpenAI SDK. If one fails, the next is tried.
 - **Postgres + pgvector** stores the race data from 1950 to 2025, name aliases, Wikipedia chunks with their embeddings, and feedback. Docker runs it locally; Neon runs it in production.
 - **Season service (`backend/app/season`):** fetches the current season's standings and next race live from Jolpica-F1 and caches them for 10 minutes. If Jolpica is down, it serves the last data it fetched. The chat's own data still ends with 2025.
+- **Circuit service (`backend/app/circuits`):** a page for each circuit on the calendar. It combines the 3D track layout (JSON files generated offline by `ingestion/circuits` and loaded at startup), the race date from the season service's calendar, and the circuit's history from the database (first Grand Prix, most wins, recent winners, wins from pole, the lap record on the current layout). The history is cached per circuit, since the data ends with 2025.
 - **Ingestion (`ingestion/`):** offline pipelines that load the data. The API never writes race data or articles.
-- Per-IP rate limits apply to the chat, feedback and season endpoints. They are kept in memory, because there is one API process.
+- Per-IP rate limits apply to the chat, feedback, season and circuits endpoints. They are kept in memory, because there is one API process.
 
 ### A question's life
 

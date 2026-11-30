@@ -136,6 +136,31 @@ def test_an_empty_next_calendar_is_no_next_race() -> None:
     assert snapshot(fake, dt.datetime(2026, 12, 10, tzinfo=dt.UTC)).next_race is None
 
 
+def test_the_snapshot_keeps_the_calendar_for_the_circuits_endpoint() -> None:
+    snap = snapshot(in_season())
+    assert [(r.season, r.round) for r in snap.calendar] == [
+        (2026, 1), (2026, 2), (2026, 3),
+    ]  # fmt: skip
+    second = snap.calendar[1]
+    assert second.circuit.circuit_id == "circuit_2"
+    assert second.start == dt.datetime(2026, 11, 29, 16, tzinfo=dt.UTC)
+    assert "calendar" not in snap.model_dump()  # not in /api/season/current
+
+
+def test_after_the_finale_the_calendar_moves_to_the_next_season() -> None:
+    finished = {
+        "current/driverStandings.json": drivers(2026, 3, DRIVERS),
+        "current/constructorStandings.json": constructors(2026, 3, CONSTRUCTORS),
+    }
+    after = dt.datetime(2026, 12, 10, tzinfo=dt.UTC)
+    published = in_season(
+        **finished, **{"2027.json": calendar(2027, [race(2027, 1, "2027-03-07")])}
+    )
+    assert [r.season for r in snapshot(published, after).calendar] == [2027]
+    # Until 2027's calendar is out, this season's stays.
+    assert {r.season for r in snapshot(in_season(**finished), after).calendar} == {2026}
+
+
 def test_a_new_season_before_its_first_race_shows_last_seasons_final() -> None:
     fake = FakeJolpica({
         "current.json": calendar(2027, [race(2027, 1, "2027-03-07")]),
