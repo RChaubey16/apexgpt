@@ -136,9 +136,11 @@ describe("the daily answer allowance", () => {
     setup(load);
     await screen.findByText(USED_UP);
 
-    act(() => vi.advanceTimersByTime(61_000)); // midnight and a second
+    // Midnight and a second; the async form also settles the refetch, so the
+    // check below needn't poll (polling under fake timers flaked on slow CI).
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
 
-    expect(await screen.findByText("3 of 3 answers left today")).toBeInTheDocument();
+    expect(screen.getByText("3 of 3 answers left today")).toBeInTheDocument();
     expect(screen.getByLabelText("Your question")).toBeEnabled();
     expect(load).toHaveBeenCalledTimes(2);
   });
