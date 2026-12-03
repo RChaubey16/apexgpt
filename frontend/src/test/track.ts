@@ -1,5 +1,6 @@
 /** Test fixture for the track views (F9.3). */
 
+import { lapTimeline, type Lap } from "@/lib/lap";
 import type { CircuitLayout, Point3 } from "@/lib/track";
 
 /** A 400 m × 200 m rectangle driven anticlockwise from the middle of the south
@@ -28,4 +29,23 @@ export function rectangleLayout(overrides: Partial<CircuitLayout> = {}): Circuit
     elevation: { flat: false, min_m: 5, max_m: 25 },
     ...overrides,
   };
+}
+
+/** A modelled lap for `rectangleLayout`: 100 km/h within 2 points of each of
+ * its four corners, 250 km/h elsewhere. */
+export function rectangleLap(): Lap {
+  const layout = rectangleLayout();
+  const n = layout.points.length;
+  const near = (i: number) =>
+    layout.corners.some(
+      (c) => Math.min(Math.abs(c.index - i), n - Math.abs(c.index - i)) <= 2,
+    );
+  const speeds_kph = layout.points.map((_, i) => (near(i) ? 100 : 250));
+  const lap = { lap_time_ms: 1, speeds_kph };
+  return { ...lap, lap_time_ms: Math.round(lapTimeline(lap, layout.length_m).totalMs) };
+}
+
+/** `rectangleLayout` with its modelled lap. */
+export function lappedLayout(overrides: Partial<CircuitLayout> = {}): CircuitLayout {
+  return rectangleLayout({ lap: rectangleLap(), ...overrides });
 }

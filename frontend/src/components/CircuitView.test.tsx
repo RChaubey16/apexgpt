@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CircuitView } from "@/components/CircuitView";
 import { CircuitError, type CircuitDetail, type fetchCircuit } from "@/lib/circuits";
 import { NOW, circuitDetail } from "@/test/circuits";
+import { lappedLayout } from "@/test/track";
 
 const BASE = "http://backend.test";
 
@@ -25,6 +26,14 @@ function view(load: typeof fetchCircuit, now = NOW) {
 const loads = (circuit: CircuitDetail) => vi.fn<typeof fetchCircuit>(async () => circuit);
 
 describe("CircuitView", () => {
+  it("offers the animated lap, beside the lap record", async () => {
+    view(loads(circuitDetail({ layout: lappedLayout({ circuit_id: "yas_marina" }) })));
+    const times = await screen.findByTestId("lap-times");
+    expect(times).toHaveTextContent(/Modelled lap 0:\d\d\.\d{3}/);
+    expect(times).toHaveTextContent("Record 1:25.637 (Kevin Magnussen, 2024)");
+    expect(screen.getByRole("button", { name: "Play lap" })).toBeInTheDocument();
+  });
+
   it("shows the race, the track, the key figures and the history", async () => {
     const load = loads(circuitDetail());
     view(load);

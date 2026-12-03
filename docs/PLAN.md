@@ -48,10 +48,16 @@ Earlier plans are archived: Phase 10 (v1.3.0) in [archive/v1.3.0/PLAN.md](./arch
 - **Each layout already has what the model needs:** the centre line every ~10 m (from which corner radii follow), the official length and the turns (F9.1).
 - **Lap records on the current layouts exist for 22 circuits** (`GET /api/circuits/{id}`, F9.2), from 1:05.619 (Red Bull Ring) to 1:44.701 (Spa). Madring has none (first raced in 2026).
 
-### Open questions (settled when F11.2 starts)
+### Open questions
 
-- **F11.2:**
-  - Playback speed: real time (a lap takes 1:05–1:47), sped up (e.g. ×4), or a choice.
-  - Starting: automatically when the page opens, or on a button press.
-  - Camera: the current orbit view with the car moving through it, or a chase camera following the car.
-  - Extras: the track coloured by speed (a heat map); a small speed-trace chart under the track; the modelled lap time beside the real lap record.
+None left. F11.2's were settled with the user (2026-12-03):
+- **Playback:** ×4 by default, with a switch to real time.
+- **Starting:** on a Play button. The car waits on the line; nothing moves until the visitor asks.
+- **Camera:** the current orbit view, with the car moving through it; the slow turn stops while it drives.
+- **Extras:** all three. The modelled lap time beside the record, the track coloured by speed (with a switch and a scale), and a speed trace under the track with the car marked on it.
+
+**F11.2, as built:**
+- **Speed colours:** F1 red (slow) through amber to pale (fast), rising in lightness with the speed (checked against the dark surface). The car is cyan, clear of both ends.
+- **The car** is a stylised F1 car built from boxes and wheels (no model file, nothing to download): a cyan body with dark wings, wheels and cockpit, drawn 4 track widths long so it reads at the default zoom, facing along the track. It replaced a plain marker after the user's review.
+- **Turn labels** float a little higher above their apexes, so the car passes under them rather than behind them.
+- **Without WebGL** the car drives the 2D plan, which also takes the speed colours.

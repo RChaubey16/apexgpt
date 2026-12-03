@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   SCENE_SIZE,
+  TRACK_COLORS,
+  TRAIL_POINTS,
   bounds,
   climb,
   cornerAnchors,
@@ -12,18 +14,24 @@ import {
   kerbs,
   leftNormal,
   lengthKm,
+  planPoints,
+  planSegments,
   planView,
+  pointBetween,
   ribbon,
   scenePoints,
   startLine,
   trackWidth,
+  trailIndices,
+  writeTrail,
   type Point3,
 } from "./track";
-import { rectangleLayout } from "@/test/track";
+import { lappedLayout, rectangleLayout } from "@/test/track";
 
 describe("isCircuitLayout", () => {
-  it("accepts a layout", () => {
+  it("accepts a layout, with or without its modelled lap", () => {
     expect(isCircuitLayout(rectangleLayout())).toBe(true);
+    expect(isCircuitLayout(lappedLayout())).toBe(true);
   });
 
   it.each([
@@ -58,6 +66,18 @@ describe("isCircuitLayout", () => {
       { ...rectangleLayout(), corners: [{ number: 1, index: 999 }] },
     ],
     ["no elevation", { ...rectangleLayout(), elevation: null }],
+    [
+      "a lap with a speed missing",
+      lappedLayout({
+        lap: {
+          lap_time_ms: 1000,
+          speeds_kph: rectangleLayout()
+            .points.slice(1)
+            .map(() => 200),
+        },
+      }),
+    ],
+    ["a lap that isn't one", { ...rectangleLayout(), lap: "fast" }],
   ])("rejects %s", (_label, value) => {
     expect(isCircuitLayout(value)).toBe(false);
   });
@@ -175,5 +195,67 @@ describe("text", () => {
     );
     const flat = rectangleLayout({ elevation: { flat: true, min_m: null, max_m: null } });
     expect(describeLayout("Test Ring", flat)).toContain("drawn flat");
+  });
+});
+
+describe("the animated lap's geometry", () => {
+  const f32 = (values: number[]) => Array.from(new Float32Array(values));
+  const pts = scenePoints(rectangleLayout(), 1);
+
+  it("colours the ribbon point by point", () => {
+    const colours = pts.map((_, i) => (i < 60 ? "#e10600" : "#fff4d6"));
+    const strip = ribbon(pts, colours);
+    // Each point has two vertices of 4 channels.
+    expect(Array.from(strip.colors.slice(0, 4))).toEqual(f32(hexToRgba("#e10600")));
+    expect(Array.from(strip.colors.slice(60 * 8, 60 * 8 + 4))).toEqual(
+      f32(hexToRgba("#fff4d6")),
+    );
+    // Without colours: tarmac.
+    expect(Array.from(ribbon(pts).colors.slice(0, 4))).toEqual(
+      f32(hexToRgba(TRACK_COLORS.tarmac)),
+    );
+  });
+
+  it("finds a point between two, wrapping round the lap", () => {
+    const [ax, , az] = pts[10];
+    const [bx, , bz] = pts[11];
+    const [x, , z] = pointBetween(pts, 10, 0.5);
+    expect(x).toBeCloseTo((ax + bx) / 2);
+    expect(z).toBeCloseTo((az + bz) / 2);
+    expect(pointBetween(pts, pts.length - 1, 1)).toEqual(pts[0]);
+    expect(pointBetween(pts, -1, 0)).toEqual(pts[pts.length - 1]);
+  });
+
+  it("writes a trail that ends at the car and fades towards its tail", () => {
+    const into = {
+      positions: new Float32Array((TRAIL_POINTS + 1) * 6),
+      colors: new Float32Array((TRAIL_POINTS + 1) * 8),
+    };
+    writeTrail(pts, 5, 0.5, into); // crosses the line: starts last lap
+    const head = pointBetween(pts, 5, 0.5);
+    const headMid = [0, 2].map(
+      (k) =>
+        (into.positions[TRAIL_POINTS * 6 + k] +
+          into.positions[TRAIL_POINTS * 6 + 3 + k]) /
+        2,
+    );
+    expect(headMid[0]).toBeCloseTo(head[0], 4);
+    expect(headMid[1]).toBeCloseTo(head[2], 4);
+    expect(into.colors[3]).toBe(0); // the tail is transparent
+    expect(into.colors[TRAIL_POINTS * 8 + 3]).toBeCloseTo(0.85);
+    expect(trailIndices()).toHaveLength(TRAIL_POINTS * 6);
+  });
+
+  it("gives the plan one segment per step, closing the lap", () => {
+    const layout = rectangleLayout();
+    const plan = planPoints(layout);
+    const segments = planSegments(layout);
+    expect(segments).toHaveLength(plan.length);
+    expect(segments.at(-1)).toEqual({
+      x1: plan.at(-1)![0],
+      y1: plan.at(-1)![1],
+      x2: plan[0][0],
+      y2: plan[0][1],
+    });
   });
 });
