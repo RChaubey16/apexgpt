@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatError } from "@/lib/chat";
 import type { sendFeedback } from "@/lib/feedback";
+import { noQuota } from "@/test/quota";
 import { FakeStream, INFO } from "@/test/stream";
 
 import type { Message } from "@/lib/conversation";
@@ -15,7 +16,7 @@ const BASE = "http://backend.test";
 function setup(apiBaseUrl: string | null = BASE) {
   const fake = new FakeStream();
   const user = userEvent.setup();
-  render(<Chat apiBaseUrl={apiBaseUrl} stream={fake.fn} />);
+  render(<Chat apiBaseUrl={apiBaseUrl} stream={fake.fn} loadQuota={noQuota} />);
   return { fake, user, input: screen.getByLabelText("Your question") };
 }
 
@@ -237,7 +238,9 @@ describe("Chat", () => {
   it("stops the answer when the page goes away", async () => {
     const fake = new FakeStream();
     const user = userEvent.setup();
-    const { unmount } = render(<Chat apiBaseUrl={BASE} stream={fake.fn} />);
+    const { unmount } = render(
+      <Chat apiBaseUrl={BASE} stream={fake.fn} loadQuota={noQuota} />,
+    );
     await user.type(screen.getByLabelText("Your question"), "q{Enter}");
 
     unmount();
@@ -421,14 +424,16 @@ describe("pit wall layout (F8.4b)", () => {
   ];
 
   it("announces each question as the user's, now they aren't bubbles", () => {
-    render(<Chat apiBaseUrl={BASE} initialMessages={saved} />);
+    render(<Chat apiBaseUrl={BASE} initialMessages={saved} loadQuota={noQuota} />);
 
     const question = screen.getByText("Who won 1976?").parentElement;
     expect(question).toHaveTextContent("You asked: Who won 1976?");
   });
 
   it("marks each answer's state for its timing-tower stripe", () => {
-    const { container } = render(<Chat apiBaseUrl={BASE} initialMessages={saved} />);
+    const { container } = render(
+      <Chat apiBaseUrl={BASE} initialMessages={saved} loadQuota={noQuota} />,
+    );
 
     const states = [...container.querySelectorAll("article")].map((a) =>
       a.getAttribute("data-status"),

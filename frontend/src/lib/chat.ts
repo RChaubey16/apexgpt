@@ -45,6 +45,8 @@ export interface DoneInfo {
   promptTokens: number;
   completionTokens: number;
   cached: boolean;
+  /** New answers left today (F10.1), or null when they aren't counted. */
+  answersLeft: number | null;
 }
 
 export type ChatEvent =
@@ -58,6 +60,7 @@ export type ChatEvent =
 
 export type ChatErrorKind =
   | "rate_limited" // 429; retryAfterSeconds says when to try again
+  | "daily_limit" // 429 at the daily answer limit (F10.1); resetsAt says when
   | "invalid_request" // 422: the backend rejected the question or history
   | "unreachable" // network error or CORS failure
   | "http_error" // any other status
@@ -70,6 +73,8 @@ export class ChatError extends Error {
     readonly kind: ChatErrorKind,
     message: string,
     readonly retryAfterSeconds?: number,
+    /** For "daily_limit": when the answers are back (midnight UTC). */
+    readonly resetsAt?: Date,
   ) {
     super(message);
     this.name = "ChatError";
@@ -171,6 +176,11 @@ function toEvent(type: string, data: unknown): ChatEvent | null {
             promptTokens: data.prompt_tokens,
             completionTokens: data.completion_tokens,
             cached: data.cached === true,
+            // Optional (an older backend); anything odd means "not counted".
+            answersLeft:
+              isNumber(data.answers_left) && data.answers_left >= 0
+                ? Math.floor(data.answers_left)
+                : null,
           },
         };
       }
@@ -256,14 +266,20 @@ export function retryAfter(response: Response): number {
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60;
 }
 
-/** A FastAPI error body's `detail` message, if there is one. */
-export async function detail(response: Response): Promise<string | null> {
+/** An error response's JSON body, if it is an object. */
+async function errorBody(response: Response): Promise<Json | null> {
   try {
     const body: unknown = await response.json();
-    return isObject(body) && isString(body.detail) ? body.detail : null;
+    return isObject(body) ? body : null;
   } catch {
     return null;
   }
+}
+
+/** A FastAPI error body's `detail` message, if there is one. */
+export async function detail(response: Response): Promise<string | null> {
+  const body = await errorBody(response);
+  return body && isString(body.detail) ? body.detail : null;
 }
 
 /**
@@ -298,6 +314,19 @@ export async function* streamChat(
 
   if (response.status === 429) {
     const seconds = retryAfter(response);
+    const body = await errorBody(response);
+    if (body?.code === "daily_limit") {
+      const resetsAt =
+        isString(body.resets_at) && !Number.isNaN(Date.parse(body.resets_at))
+          ? new Date(body.resets_at)
+          : new Date(Date.now() + seconds * 1000);
+      throw new ChatError(
+        "daily_limit",
+        isString(body.detail) ? body.detail : "You've used today's answers.",
+        undefined,
+        resetsAt,
+      );
+    }
     throw new ChatError(
       "rate_limited",
       `Too many questions for now. Try again in ${seconds} seconds.`,

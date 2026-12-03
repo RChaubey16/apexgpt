@@ -12,6 +12,7 @@ export const INFO: DoneInfo = {
   promptTokens: 1,
   completionTokens: 1,
   cached: false,
+  answersLeft: null,
 };
 
 /** A controllable fake of streamChat: the test pushes events or ends it. */

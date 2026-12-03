@@ -93,7 +93,7 @@ flowchart LR
 - **Circuit service (`backend/app/circuits`):** a page for each circuit on the calendar. It combines the 3D track layout (JSON files generated offline by `ingestion/circuits` and loaded at startup), the race date from the season service's calendar, and the circuit's history from the database (first Grand Prix, most wins, recent winners, wins from pole, the lap record on the current layout). The history is cached per circuit, since the data ends with 2025.
 - **Ingestion (`ingestion/`):** offline pipelines that load the data. The API never writes race data or articles.
 - Per-IP rate limits apply to the chat, feedback, season, circuits and quota endpoints. They are kept in memory, because there is one API process.
-- **Daily answer limit (`backend/app/quota`):** each visitor gets 3 new answers a day (`ANSWER_LIMIT_PER_DAY`), resetting at midnight UTC. The count is in Postgres, keyed by an HMAC of the IP address (IPv6 by /64), never the address. Answers from the cache and answers that fail are given back. `GET /api/quota` returns the allowance, and the chat's `done` event says how many are left. If the count can't be reached, the answer goes ahead.
+- **Daily answer limit (`backend/app/quota`):** each visitor gets 3 new answers a day (`ANSWER_LIMIT_PER_DAY`), resetting at midnight UTC. The count is in Postgres, keyed by an HMAC of the IP address (IPv6 by /64), never the address. Answers from the cache and answers that fail are given back. `GET /api/quota` returns the allowance, and the chat's `done` event says how many are left. The chat shows "2 of 3 answers left today" under the input and, once they're used, when more are available in the visitor's own time. If the count can't be reached, the answer goes ahead.
 
 ### A question's life
 
