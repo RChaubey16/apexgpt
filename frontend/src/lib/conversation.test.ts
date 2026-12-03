@@ -21,6 +21,7 @@ const INFO: DoneInfo = {
   promptTokens: 1,
   completionTokens: 1,
   cached: false,
+  answersLeft: null,
 };
 
 function asked(question = "Who won 1976?"): Conversation {

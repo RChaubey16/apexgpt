@@ -34,6 +34,7 @@ const DONE = {
   promptTokens: 1,
   completionTokens: 2,
   cached: false,
+  answersLeft: 2,
 };
 
 function answer(overrides: Partial<AssistantMessage> = {}): AssistantMessage {
@@ -138,6 +139,19 @@ describe("parseStore", () => {
     );
 
     expect((list[0].messages[0] as AssistantMessage).done).toBeUndefined();
+  });
+
+  it("reads an answer saved before the daily limit (no answersLeft)", () => {
+    const older: Partial<typeof DONE> = { ...DONE };
+    delete older.answersLeft;
+    const list = parseStore(
+      store([{ ...chat("x", 1), messages: [{ ...answer(), done: older }] }]),
+    );
+
+    expect((list[0].messages[0] as AssistantMessage).done).toEqual({
+      ...DONE,
+      answersLeft: null,
+    });
   });
 
   it("keeps one copy of a repeated id, a title for a blank one, and 50 at most", () => {

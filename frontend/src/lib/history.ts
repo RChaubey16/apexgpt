@@ -141,7 +141,9 @@ function toDone(v: unknown): DoneInfo | undefined {
     isNumber(v.completionTokens) &&
     typeof v.cached === "boolean"
   ) {
-    return v as unknown as DoneInfo;
+    // Chats saved before F10.2 have no answersLeft.
+    const answersLeft = isNumber(v.answersLeft) ? v.answersLeft : null;
+    return { ...(v as unknown as DoneInfo), answersLeft };
   }
   return undefined; // only the answer's details are lost
 }

@@ -16,6 +16,7 @@ import { Chat } from "@/components/Chat";
 import { ConversationList } from "@/components/ConversationList";
 import type { streamChat } from "@/lib/chat";
 import type { Message } from "@/lib/conversation";
+import type { fetchQuota } from "@/lib/quota";
 import {
   browserStorage,
   deleteConversation,
@@ -40,9 +41,16 @@ interface ChatAppProps {
   storage?: Storage | null;
   /** For tests: the streaming client. */
   stream?: typeof streamChat;
+  /** For tests: reads the daily answer allowance. */
+  loadQuota?: typeof fetchQuota;
 }
 
-export function ChatApp({ apiBaseUrl, storage: storageOverride, stream }: ChatAppProps) {
+export function ChatApp({
+  apiBaseUrl,
+  storage: storageOverride,
+  stream,
+  loadQuota,
+}: ChatAppProps) {
   const hydrated = useHydrated();
   const storage =
     storageOverride !== undefined ? storageOverride : hydrated ? browserStorage() : null;
@@ -194,6 +202,7 @@ export function ChatApp({ apiBaseUrl, storage: storageOverride, stream }: ChatAp
           initialMessages={active?.messages}
           onMessagesChange={(messages) => persist(view.key, view.id, messages)}
           stream={stream}
+          loadQuota={loadQuota}
         />
       </div>
     </div>

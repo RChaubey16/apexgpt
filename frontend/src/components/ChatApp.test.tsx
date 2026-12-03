@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { STORAGE_KEY, loadConversations, saveConversation } from "@/lib/history";
 import { notifyStored } from "@/lib/useStoredConversations";
 import { MemoryStorage } from "@/test/storage";
+import { noQuota } from "@/test/quota";
 import { FakeStream, INFO } from "@/test/stream";
 
 import { ChatApp } from "./ChatApp";
@@ -14,7 +15,9 @@ const BASE = "http://backend.test";
 function setup(storage: Storage | null = new MemoryStorage()) {
   const fake = new FakeStream();
   const user = userEvent.setup();
-  const view = render(<ChatApp apiBaseUrl={BASE} storage={storage} stream={fake.fn} />);
+  const view = render(
+    <ChatApp apiBaseUrl={BASE} storage={storage} stream={fake.fn} loadQuota={noQuota} />,
+  );
   const chats = () => screen.getByRole("navigation", { name: "Chats" });
   return {
     fake,

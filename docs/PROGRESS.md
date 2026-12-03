@@ -22,7 +22,7 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
 | **Health** | Production smoke test PASS on v1.2.0 (infrastructure 9/9, answers 8/8) · weekly encrypted backup verified by a test restore |
-| **In progress** | Phase 10 (v1.3.0, a daily answer limit): F10.1, the limit in the API, is in review. Then F10.2 (the chat) and Phase 11 (v1.4.0, an animated lap) |
+| **In progress** | Phase 10 (v1.3.0, a daily answer limit): F10.1 is merged; F10.2, the allowance in the chat, is in review. Then the v1.3.0 release and Phase 11 (v1.4.0, an animated lap) |
 | **Last updated** | 2026-12-03 |
 
 **What v1.2.0 adds:**
@@ -41,7 +41,7 @@ The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v120).
 
 ## Next up
 
-**Finish Phase 10** ([PLAN.md](./PLAN.md)): after F10.1 merges, **F10.2, the allowance in the chat**. Then set `ANSWER_LIMIT_SECRET` and `ANSWER_LIMIT_BYPASS_TOKEN` in Coolify, deploy, smoke test (with the token) and tag `v1.3.0`. Then **Phase 11**, the animated lap (F11.1's questions are already settled).
+**Finish Phase 10** ([PLAN.md](./PLAN.md)): after F10.2 merges, set `ANSWER_LIMIT_SECRET` and `ANSWER_LIMIT_BYPASS_TOKEN` in Coolify, deploy, smoke test (with the token) and tag `v1.3.0`. Then **Phase 11**, the animated lap (F11.1's questions are already settled).
 
 After Phase 11, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
 
@@ -65,8 +65,8 @@ Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · 
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
-| F10.1 Daily answer limit (API) | `feature/daily-answer-limit` | #77 | 🔍 | `answer_quota` table (migration 0010): HMAC-SHA256 of the IP (IPv6 by /64) under `ANSWER_LIMIT_SECRET`, the UTC day, the count; rows older than 2 days purged on each take. `POST /api/chat` takes one atomically (`INSERT … ON CONFLICT … WHERE used < limit`) after the body validates, gives it back for a cached answer (follow-ups included) or an error; over the limit a 429 `{detail, code: "daily_limit", resets_at}` with `Retry-After` to midnight UTC, before any LLM work. `done` gains `answers_left`; `GET /api/quota` (`RATE_LIMIT_QUOTA`). Fails open if the database is down. `X-Answer-Limit-Bypass` = `ANSWER_LIMIT_BYPASS_TOKEN` (constant-time) for the smoke test, which sends it from the environment and checks `/api/quota` (infrastructure now 10 checks). Production won't start without the secret while the limit is on |
-| F10.2 Daily answer limit (chat) | `feature/answer-limit-ui` | | ⬜ | |
+| F10.1 Daily answer limit (API) | `feature/daily-answer-limit` | #77 | ✅ | `answer_quota` table (migration 0010): HMAC-SHA256 of the IP (IPv6 by /64) under `ANSWER_LIMIT_SECRET`, the UTC day, the count; rows older than 2 days purged on each take. `POST /api/chat` takes one atomically (`INSERT … ON CONFLICT … WHERE used < limit`) after the body validates, gives it back for a cached answer (follow-ups included) or an error; over the limit a 429 `{detail, code: "daily_limit", resets_at}` with `Retry-After` to midnight UTC, before any LLM work. `done` gains `answers_left`; `GET /api/quota` (`RATE_LIMIT_QUOTA`). Fails open if the database is down. `X-Answer-Limit-Bypass` = `ANSWER_LIMIT_BYPASS_TOKEN` (constant-time) for the smoke test, which sends it from the environment and checks `/api/quota` (infrastructure now 10 checks). Production won't start without the secret while the limit is on |
+| F10.2 Daily answer limit (chat) | `feature/answer-limit-ui` | #78 | 🔍 | "2 of 3 answers left today" under the input (left; the character counter shares the row), read from `GET /api/quota` when a chat opens (`src/lib/quota.ts`) and counted down from each answer's `answers_left`. At 0: the input, Send and starter questions disabled, "You've used today's 3 answers. More at 05:30." (midnight UTC in the visitor's time) and a "Back at 05:30" placeholder; the allowance is read again at the reset. The daily-limit 429 is its own `ChatError` kind (`daily_limit`, with `resetsAt`): the answer shows the same message instead of "try again in N seconds", and the input locks even when the allowance wasn't known. Hidden when it can't be read (no limit, the database down). Chats saved before this load with `answersLeft: null` |
 | Deploy, smoke test, tag `v1.3.0` | | | ⬜ | |
 
 ### Phase 9: v1.2.0 ✅ released 2026-11-30 ([plan](./archive/v1.2.0/PLAN.md))

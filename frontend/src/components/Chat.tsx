@@ -15,6 +15,14 @@ import { StarterQuestions } from "@/components/StarterQuestions";
 import { ChatError, MAX_QUESTION_CHARS, streamChat } from "@/lib/chat";
 import type { sendFeedback } from "@/lib/feedback";
 import {
+  afterAnswer,
+  allowanceLine,
+  fetchQuota,
+  formatResetTime,
+  usedUpMessage,
+  type Quota,
+} from "@/lib/quota";
+import {
   conversationReducer,
   historyFor,
   initialConversation,
@@ -47,6 +55,8 @@ interface ChatProps {
   stream?: typeof streamChat;
   /** For tests: the feedback client. */
   feedback?: typeof sendFeedback;
+  /** For tests: reads the daily answer allowance. */
+  loadQuota?: typeof fetchQuota;
 }
 
 export function Chat({
@@ -55,6 +65,7 @@ export function Chat({
   onMessagesChange,
   stream = streamChat,
   feedback,
+  loadQuota = fetchQuota,
 }: ChatProps) {
   const [conversation, dispatch] = useReducer(
     conversationReducer,
@@ -63,6 +74,10 @@ export function Chat({
   );
   const [draft, setDraft] = useState("");
   const [blockedUntil, setBlockedUntil] = useState<number | null>(null);
+  // The daily answer allowance (F10.2): null when it can't be shown.
+  const [quota, setQuota] = useState<Quota | null>(null);
+  // Set by a daily-limit 429 when the allowance wasn't known (or was stale).
+  const [limitHitUntil, setLimitHitUntil] = useState<Date | null>(null);
   const controller = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const answering = isAnswering(conversation);
@@ -92,6 +107,41 @@ export function Chat({
     },
     [],
   );
+
+  // Read the allowance when the chat opens.
+  useEffect(() => {
+    if (!apiBaseUrl) return;
+    const abort = new AbortController();
+    void loadQuota(apiBaseUrl, { signal: abort.signal }).then((q) => {
+      if (!abort.signal.aborted) setQuota(q);
+    });
+    return () => abort.abort();
+  }, [apiBaseUrl, loadQuota]);
+
+  // Out of answers until midnight UTC: then read the allowance again.
+  const usedUpUntil =
+    quota !== null && quota.remaining === 0 ? quota.resetsAt : limitHitUntil;
+  useEffect(() => {
+    if (usedUpUntil === null || !apiBaseUrl) return;
+    const abort = new AbortController();
+    // A second late, so the backend's day has turned too. setTimeout's limit
+    // is ~24.8 days; the reset is never more than a day away.
+    const wait = Math.min(
+      Math.max(0, usedUpUntil.getTime() - Date.now()) + 1000,
+      2 ** 31 - 1,
+    );
+    const timer = setTimeout(() => {
+      void loadQuota(apiBaseUrl, { signal: abort.signal }).then((q) => {
+        if (abort.signal.aborted) return;
+        setLimitHitUntil(null);
+        setQuota(q);
+      });
+    }, wait);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [usedUpUntil, apiBaseUrl, loadQuota]);
 
   // Re-enable sending once a rate limit has passed.
   useEffect(() => {
@@ -123,10 +173,23 @@ export function Chat({
           { signal: abort.signal },
         )) {
           dispatch({ type: "event", answerId, event });
+          if (event.type === "done" && event.info.answersLeft !== null) {
+            const left = event.info.answersLeft;
+            setQuota((q) => (q ? afterAnswer(q, left) : q));
+          }
         }
       } catch (error) {
         if (abort.signal.aborted) {
           dispatch({ type: "stop", answerId });
+        } else if (error instanceof ChatError && error.kind === "daily_limit") {
+          const resetsAt = error.resetsAt ?? new Date(Date.now() + 3_600_000);
+          dispatch({
+            type: "fail",
+            answerId,
+            message: usedUpMessage(quota?.limit ?? null, resetsAt),
+          });
+          setQuota((q) => (q ? { ...q, remaining: 0, resetsAt } : q));
+          setLimitHitUntil(resetsAt);
         } else if (error instanceof ChatError) {
           dispatch({
             type: "fail",
@@ -148,12 +211,13 @@ export function Chat({
         if (controller.current === abort) controller.current = null;
       }
     },
-    [apiBaseUrl, conversation.messages, stream],
+    [apiBaseUrl, conversation.messages, stream, quota?.limit],
   );
 
   const question = draft.trim();
   const blocked = blockedUntil !== null;
-  const ready = apiBaseUrl !== null && !answering && !blocked;
+  const usedUp = usedUpUntil !== null;
+  const ready = apiBaseUrl !== null && !answering && !blocked && !usedUp;
   const canSend = ready && question.length > 0 && question.length <= MAX_QUESTION_CHARS;
 
   const submit = () => {
@@ -233,11 +297,13 @@ export function Chat({
               rows={1}
               maxLength={MAX_QUESTION_CHARS + 50}
               placeholder={
-                apiBaseUrl
-                  ? "Ask about Formula 1…"
-                  : "Chat is unavailable (frontend misconfigured)"
+                !apiBaseUrl
+                  ? "Chat is unavailable (frontend misconfigured)"
+                  : usedUpUntil
+                    ? `Back at ${formatResetTime(usedUpUntil)}`
+                    : "Ask about Formula 1…"
               }
-              disabled={apiBaseUrl === null}
+              disabled={apiBaseUrl === null || usedUp}
               className="max-h-40 min-h-10 min-w-0 flex-1 resize-none rounded-md border border-line bg-raised px-3 py-2 text-base text-foreground placeholder:text-muted focus:border-control disabled:cursor-not-allowed disabled:opacity-50"
             />
             {answering ? (
@@ -258,15 +324,59 @@ export function Chat({
               </button>
             )}
           </div>
-          {question.length > COUNTER_FROM && (
-            <p
-              className={`mt-1 text-right text-xs ${question.length > MAX_QUESTION_CHARS ? "text-danger-text" : "text-muted"}`}
-            >
-              {question.length}/{MAX_QUESTION_CHARS}
-            </p>
-          )}
+          <AllowanceRow
+            quota={quota}
+            usedUpUntil={usedUpUntil}
+            counter={
+              question.length > COUNTER_FROM && (
+                <span
+                  className={
+                    question.length > MAX_QUESTION_CHARS
+                      ? "text-danger-text"
+                      : "text-muted"
+                  }
+                >
+                  {question.length}/{MAX_QUESTION_CHARS}
+                </span>
+              )
+            }
+          />
         </form>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Under the input: the day's allowance on the left ("2 of 3 answers left
+ * today", or when they're back), the character counter on the right. Takes
+ * no space when there's neither.
+ */
+function AllowanceRow({
+  quota,
+  usedUpUntil,
+  counter,
+}: {
+  quota: Quota | null;
+  usedUpUntil: Date | null;
+  counter: ReactNode;
+}) {
+  const allowance = usedUpUntil
+    ? usedUpMessage(quota?.limit ?? null, usedUpUntil)
+    : quota
+      ? allowanceLine(quota)
+      : null;
+  if (!allowance && !counter) return null;
+  return (
+    <div className="mt-1 flex items-baseline justify-between gap-3 text-xs">
+      <p
+        className={usedUpUntil ? "text-soft" : "text-muted"}
+        aria-live="polite"
+        data-testid="allowance"
+      >
+        {allowance}
+      </p>
+      {counter && <p className="shrink-0">{counter}</p>}
     </div>
   );
 }

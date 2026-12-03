@@ -56,9 +56,11 @@ Also decided:
 - **People who share an IP share the 3 answers:** an office, a university, or a mobile network behind carrier-grade NAT.
 - **Changing IP** (a VPN or mobile data) gives someone 3 more.
 
-### Open questions (settled when each feature starts)
+### Open questions
 
-- **F10.2:** the exact wording, and where the "answers left" line sits on a phone.
+None left. F10.2's were settled with the user (2026-12-03):
+- **Wording:** the plan's. "2 of 3 answers left today"; at 0, "You've used today's 3 answers. More at 05:30.", with "Back at 05:30" as the input's placeholder. The time is in the visitor's own zone and clock style.
+- **Placement:** under the input, on the left, on desktop and phone alike, sharing its row with the character counter.
 
 ---
 

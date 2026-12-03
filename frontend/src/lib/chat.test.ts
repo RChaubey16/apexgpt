@@ -110,6 +110,7 @@ const EXPECTED: ChatEvent[] = [
       promptTokens: 6100,
       completionTokens: 700,
       cached: false,
+      answersLeft: null,
     },
   },
 ];
@@ -295,6 +296,69 @@ describe("streamChat", () => {
     expect(error.kind).toBe("rate_limited");
     expect(error.retryAfterSeconds).toBe(57);
     expect(error.message).toBe("Too many questions for now. Try again in 57 seconds.");
+  });
+
+  it("tells the daily answer limit apart from the per-minute one", async () => {
+    const response = new Response(
+      JSON.stringify({
+        detail: "You've used today's 3 answers; more are available at midnight UTC",
+        code: "daily_limit",
+        resets_at: "2026-12-04T00:00:00Z",
+      }),
+      {
+        status: 429,
+        headers: { "Retry-After": "19800", "Content-Type": "application/json" },
+      },
+    );
+
+    const error = await failure(
+      streamChat(BASE, { question: "q" }, { fetchImpl: fetchReturning(response) }),
+    );
+
+    expect(error.kind).toBe("daily_limit");
+    expect(error.resetsAt).toEqual(new Date("2026-12-04T00:00:00Z"));
+    expect(error.retryAfterSeconds).toBeUndefined(); // not a short wait
+    expect(error.message).toMatch(/today's 3 answers/);
+  });
+
+  it("works out the daily reset from Retry-After when resets_at is odd", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-03T18:30:00Z") });
+    try {
+      const response = new Response(
+        JSON.stringify({ code: "daily_limit", resets_at: "tomorrow" }),
+        { status: 429, headers: { "Retry-After": "19800" } },
+      );
+
+      const error = await failure(
+        streamChat(BASE, { question: "q" }, { fetchImpl: fetchReturning(response) }),
+      );
+
+      expect(error.kind).toBe("daily_limit");
+      expect(error.resetsAt).toEqual(new Date("2026-12-04T00:00:00Z"));
+      expect(error.message).toBe("You've used today's answers.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    [2, 2],
+    [0, 0],
+    [null, null],
+    [undefined, null], // a backend before F10.1
+    [-1, null],
+    ["2", null],
+  ])("reads answers_left %s as %s", async (sent, expected) => {
+    const body = sse("done", { ...DONE, answers_left: sent });
+    const [event] = await collect(
+      streamChat(
+        BASE,
+        { question: "q" },
+        { fetchImpl: fetchReturning(sseResponse(body)) },
+      ),
+    );
+
+    expect(event).toMatchObject({ type: "done", info: { answersLeft: expected } });
   });
 
   it("falls back to 60 seconds when Retry-After is missing or unreadable", async () => {
