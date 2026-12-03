@@ -60,7 +60,7 @@ Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · 
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
-| F11.1 Modelled lap speeds | `feature/lap-speed-model` | | 🔍 | `ingestion/circuits/speed.py`: a quasi-steady-state lap (corner speed from the radius, a forward pass for power/grip/drag, a backward pass for braking; elevation ignored) with one `Car` for every circuit, fitted by `python -m circuits --calibrate` (smallest worst error) to the 22 lap records in `circuits/records.py` (copied from the live API, 2026-12-03). Every lap within ±4.8% (RMS 2.8%), top ≈ 334 km/h; each circuit's slowest point at its slowest corner. Layouts schema 2: `lap: {lap_time_ms, speeds_kph}`, the 23 files regenerated (~310 KB); the backend accepts only v2; the smoke test checks the circuit page carries the lap |
+| F11.1 Modelled lap speeds | `feature/lap-speed-model` | #80 | 🔍 | `ingestion/circuits/speed.py`: a quasi-steady-state lap (corner speed from the radius, a forward pass for power/grip/drag, a backward pass for braking; elevation ignored) with one `Car` for every circuit, fitted by `python -m circuits --calibrate` (smallest worst error) to the 22 lap records in `circuits/records.py` (copied from the live API, 2026-12-03). Every lap within ±4.8% (RMS 2.8%), top ≈ 334 km/h; each circuit's slowest point at its slowest corner. Layouts schema 2: `lap: {lap_time_ms, speeds_kph}`, the 23 files regenerated (~310 KB); the backend accepts only v2; the smoke test checks the circuit page carries the lap |
 | F11.2 Animated lap | `feature/animated-lap` | | ⬜ | |
 | Deploy, smoke test, tag `v1.4.0` | | | ⬜ | |
 
