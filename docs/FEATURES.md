@@ -59,12 +59,15 @@ Phase 9 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.2
 
 ---
 
+## Shipped in v1.3.0
+
+Phase 10 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.3.0), [plan](./archive/v1.3.0/PLAN.md)):
+- **A daily answer limit:** 3 new answers a day per visitor, counted by IP address (stored only as a keyed hash) and reset at midnight UTC. Answers from the cache and answers that fail don't count.
+- **The allowance in the chat:** "2 of 3 answers left today" under the input; once they're used, the input locks and says when more are available, in the visitor's own time.
+
+---
+
 ## Planned
-
-### Phase 10: a daily answer limit (v1.3.0)
-
-Planned in [PLAN.md](./PLAN.md#phase-10-v130-a-daily-answer-limit):
-- **3 new answers a day per visitor,** counted by IP address and reset at midnight UTC. Cached answers and errors don't count. The chat shows how many are left and when more are available.
 
 ### Phase 11: an animated lap (v1.4.0)
 
