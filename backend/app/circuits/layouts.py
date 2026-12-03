@@ -40,14 +40,24 @@ class Source(BaseModel):
     elevation: str | None
 
 
-class CircuitLayout(BaseModel):
-    """The centre line as [x, y, z] metres (x east, y north of the circuit's
-    centre, z above its lowest point), evenly spaced, from the start line in
-    the driving direction."""
+class Lap(BaseModel):
+    """The modelled flying lap (F11.1): not telemetry, a speed model
+    calibrated against the lap records (`ingestion/circuits/speed.py`)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_version: Literal[1]
+    lap_time_ms: int = Field(gt=0, description="Over the official length")
+    speeds_kph: list[float] = Field(description="The speed at each point")
+
+
+class CircuitLayout(BaseModel):
+    """The centre line as [x, y, z] metres (x east, y north of the circuit's
+    centre, z above its lowest point), evenly spaced, from the start line in
+    the driving direction. Schema 2 adds the modelled lap (F11.1)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal[2]
     circuit_id: str = Field(pattern=CIRCUIT_ID_PATTERN)
     length_m: int = Field(gt=0, description="Official lap length")
     turns: int = Field(gt=0, description="Official number of turns")
@@ -56,6 +66,7 @@ class CircuitLayout(BaseModel):
     points: list[tuple[float, float, float]] = Field(min_length=100)
     corners: list[Corner]
     elevation: Elevation
+    lap: Lap
     source: Source
 
     @model_validator(mode="after")
@@ -65,6 +76,10 @@ class CircuitLayout(BaseModel):
         indices = [c.index for c in self.corners]
         if indices != sorted(set(indices)) or indices[-1] >= len(self.points):
             raise ValueError("corner indices must be increasing and within points")
+        if len(self.lap.speeds_kph) != len(self.points) or any(
+            not 0 < v < 500 for v in self.lap.speeds_kph
+        ):
+            raise ValueError("the lap needs a speed (0–500 km/h) for every point")
         return self
 
 

@@ -22,7 +22,7 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
 | **Health** | Production smoke test PASS on v1.3.0 (infrastructure 10/10, answers 8/8) · weekly encrypted backup verified by a test restore |
-| **In progress** | Nothing. Next: Phase 11 (v1.4.0, an animated lap) |
+| **In progress** | Phase 11 (v1.4.0, an animated lap): F11.1, the modelled lap speeds, is in review |
 | **Last updated** | 2026-12-03 |
 
 **What v1.3.0 adds:**
@@ -44,7 +44,7 @@ The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v130).
 
 ## Next up
 
-**Phase 11**, the animated lap ([PLAN.md](./PLAN.md#phase-11-v140-an-animated-lap)): start with F11.1, the speed model (its questions are already settled). F11.2's questions are settled when it starts.
+**Phase 11**, the animated lap ([PLAN.md](./PLAN.md#phase-11-v140-an-animated-lap)): after F11.1 merges, settle F11.2's open questions (playback speed, starting, camera, extras) with the user, then build the animation.
 
 After Phase 11, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
 
@@ -56,11 +56,11 @@ Before shipping a change that affects answers, run the evaluation (`python -m ev
 
 Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · ✅ merged · ⛔ blocked.
 
-### Phase 11: v1.4.0, an animated lap ⬜ planned ([plan](./PLAN.md#phase-11-v140-an-animated-lap))
+### Phase 11: v1.4.0, an animated lap 🟡 in progress ([plan](./PLAN.md#phase-11-v140-an-animated-lap))
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
-| F11.1 Modelled lap speeds | `feature/lap-speed-model` | | ⬜ | |
+| F11.1 Modelled lap speeds | `feature/lap-speed-model` | | 🔍 | `ingestion/circuits/speed.py`: a quasi-steady-state lap (corner speed from the radius, a forward pass for power/grip/drag, a backward pass for braking; elevation ignored) with one `Car` for every circuit, fitted by `python -m circuits --calibrate` (smallest worst error) to the 22 lap records in `circuits/records.py` (copied from the live API, 2026-12-03). Every lap within ±4.8% (RMS 2.8%), top ≈ 334 km/h; each circuit's slowest point at its slowest corner. Layouts schema 2: `lap: {lap_time_ms, speeds_kph}`, the 23 files regenerated (~310 KB); the backend accepts only v2; the smoke test checks the circuit page carries the lap |
 | F11.2 Animated lap | `feature/animated-lap` | | ⬜ | |
 | Deploy, smoke test, tag `v1.4.0` | | | ⬜ | |
 

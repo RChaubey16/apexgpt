@@ -168,7 +168,11 @@ CIRCUITS = {
 }  # fmt: skip
 QUOTA = {"limit": 3, "used": 0, "remaining": 3, "resets_at": "2026-12-04T00:00:00Z"}
 CIRCUIT = {
-    "circuit_id": "yas_marina", "layout": {"points": [[0, 0, 0]] * 526},
+    "circuit_id": "yas_marina",
+    "layout": {
+        "points": [[0, 0, 0]] * 526,
+        "lap": {"lap_time_ms": 85926, "speeds_kph": [200.0] * 526},
+    },
     "facts": {"grands_prix": 17}, "facts_unavailable": False, "stale": False,
 }  # fmt: skip
 
@@ -230,7 +234,8 @@ def test_infra_checks_pass_on_a_healthy_site() -> None:
     )
     circuits = next(c for c in checks if c.name == "backend /api/circuits")
     assert circuits.detail == (
-        "HTTP 200, 2 circuits; yas_marina: HTTP 200, 526 points, facts yes"
+        "HTTP 200, 2 circuits; yas_marina: HTTP 200, 526 points, "
+        "modelled lap yes, facts yes"
     )
     quota = next(c for c in checks if c.name == "backend /api/quota")
     assert quota.detail == "HTTP 200, limit 3, remaining 3"
@@ -311,6 +316,17 @@ def test_infra_checks_pass_on_a_healthy_site() -> None:
             {
                 "GET api.apexgpt.example/api/circuits/yas_marina": lambda r: (
                     httpx.Response(200, json={**CIRCUIT, "facts_unavailable": True})
+                )
+            },
+            "backend /api/circuits",
+        ),
+        (  # a layout from before the modelled lap (F11.1)
+            {
+                "GET api.apexgpt.example/api/circuits/yas_marina": lambda r: (
+                    httpx.Response(
+                        200,
+                        json={**CIRCUIT, "layout": {"points": [[0, 0, 0]] * 526}},
+                    )
                 )
             },
             "backend /api/circuits",

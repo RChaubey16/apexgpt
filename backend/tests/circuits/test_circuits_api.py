@@ -55,6 +55,8 @@ def test_circuit(setup) -> None:
     layout = body["layout"]
     assert layout["turns"] == 16 and len(layout["corners"]) == 16
     assert len(layout["points"][0]) == 3
+    assert len(layout["lap"]["speeds_kph"]) == len(layout["points"])
+    assert layout["lap"]["lap_time_ms"] > 0
     assert body["facts"]["top_drivers"] == [{"name": "Michael Schumacher", "wins": 6}]
     assert body["facts"]["data_through"] == 2025
 

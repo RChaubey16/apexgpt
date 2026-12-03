@@ -38,6 +38,11 @@ Earlier plans are archived: Phase 10 (v1.3.0) in [archive/v1.3.0/PLAN.md](./arch
   - **Elevation:** corners only. Slope doesn't affect the speed, because the smoothed SRTM heights would add noise rather than realism.
   - **Lap records:** a committed table in `ingestion/circuits` (time, driver, year), checked once against `GET /api/circuits/{id}`, so the generator and its tests run offline.
 
+- **F11.1, as built (2026-12-03):**
+  - **The fit:** `python -m circuits --calibrate` searches a grid of plausible cars for the one whose worst lap error is smallest. Every modelled lap is within **±4.8%** of its record (RMS 2.8%); top speed ≈ 334 km/h. The car follows the centre line, so its grip is an effective value that also stands in for the racing line.
+  - **The file:** each layout gains `lap: {lap_time_ms, speeds_kph}` (schema 2), a speed for every point. The lap time is over the official length, so F11.2 plays each step back as `length_m / len(points)` metres.
+  - **The smoke test** also checks that the circuit page carries the modelled lap.
+
 ### Facts checked while planning (2026-11-30)
 
 - **Each layout already has what the model needs:** the centre line every ~10 m (from which corner radii follow), the official length and the turns (F9.1).
