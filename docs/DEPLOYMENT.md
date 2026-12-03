@@ -78,7 +78,10 @@ Budget: backend 768 MB / 1 CPU (measured peak ~614 MiB, see [backend/loadtest/RE
    | `GROQ_API_KEY` | yes | Groq API key (secret) |
    | `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | no | Fallback providers (secrets). Blank turns a provider off |
    | `FORWARDED_ALLOW_IPS` | no | Default: the private ranges. See "Client addresses" below |
-   | `RATE_LIMIT_CHAT`, `RATE_LIMIT_FEEDBACK`, `RATE_LIMIT_SEASON`, `RATE_LIMIT_CIRCUITS`, `ANSWER_CACHE_*`, `JOLPICA_BASE_URL`, `SEASON_CACHE_TTL_SECONDS`, `LLM_*`, `LOG_*` | no | Defaults as in development |
+   | `ANSWER_LIMIT_SECRET` | yes, while the limit is on | At least 32 random characters (`openssl rand -hex 32`), secret. The key for hashing visitors' addresses for the daily answer limit. The backend won't start in production without it. Changing it resets everyone's count for the day |
+   | `ANSWER_LIMIT_BYPASS_TOKEN` | no | At least 32 random characters, secret. The smoke test sends it so its questions aren't counted (see "Smoke test"). Blank = no bypass |
+   | `ANSWER_LIMIT_PER_DAY` | no | Default 3 new answers per visitor per UTC day; 0 turns the limit off |
+   | `RATE_LIMIT_CHAT`, `RATE_LIMIT_FEEDBACK`, `RATE_LIMIT_SEASON`, `RATE_LIMIT_CIRCUITS`, `RATE_LIMIT_QUOTA`, `ANSWER_CACHE_*`, `JOLPICA_BASE_URL`, `SEASON_CACHE_TTL_SECONDS`, `LLM_*`, `LOG_*` | no | Defaults as in development |
 
 5. **Deploy.** The backend logs `alembic upgrade head` and then `Uvicorn running`. Both services turn healthy, from `/health` and `/api/health`.
 
@@ -96,14 +99,17 @@ Budget: backend 768 MB / 1 CPU (measured peak ~614 MiB, see [backend/loadtest/RE
 
 ## Smoke test
 
-After every deploy, from `backend/`:
+After every deploy, from `backend/`, with the `ANSWER_LIMIT_BYPASS_TOKEN` set in Coolify (so the 8 questions don't use up this machine's 3 answers a day):
 
 ```bash
+export ANSWER_LIMIT_BYPASS_TOKEN=…   # the value from Coolify; not on the command line of a shared shell
 uv run python -m evals smoke --frontend https://apexgpt.ruturaj.xyz --api https://apexgpt-api.ruturaj.xyz
 ```
 
+Without it, the run warns and answers after the third get a 429.
+
 It checks the live site over HTTPS, the way a browser uses it:
-- **The backend:** `/health/ready` and its latency, `/health` in production, `/docs` hidden, CORS allowing only the frontend's origin, `/api/season/current` returning standings that aren't stale (so Jolpica is reachable from the VPS), and `/api/circuits` listing the calendar, with the last circuit's page carrying its 3D layout and facts from the database.
+- **The backend:** `/health/ready` and its latency, `/health` in production, `/docs` hidden, CORS allowing only the frontend's origin, `/api/season/current` returning standings that aren't stale (so Jolpica is reachable from the VPS), `/api/circuits` listing the calendar, with the last circuit's page carrying its 3D layout and facts from the database, and `/api/quota` reading the daily answer count from the database.
 - **The frontend:** its page and its `/api/health`.
 - **Answers:** the golden questions marked `smoke: true` (8), asked through `POST /api/chat` and scored without an LLM judge: answer values, tools, cited sources, and the follow-up rewrite.
 
@@ -116,11 +122,11 @@ How it behaves:
 
 ## Client addresses
 
-The per-IP rate limits key on the visitor's address, which Traefik sends in `X-Forwarded-For`. The backend trusts that header only from `FORWARDED_ALLOW_IPS`.
+The per-IP rate limits and the daily answer limit key on the visitor's address, which Traefik sends in `X-Forwarded-For`. The backend trusts that header only from `FORWARDED_ALLOW_IPS`.
 
 The default is the private ranges (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`). That's safe because the backend is reachable only from the stack's private Docker network: nothing in `docker-compose.prod.yml` is published with `ports:`.
 
-Never set it to `*`, and don't publish the backend's port. Either would let a client choose its own rate-limit key.
+Never set it to `*`, and don't publish the backend's port. Either would let a client choose its own rate-limit key, and so get unlimited answers.
 
 Checked locally (F7.1): six requests from one forwarded address, then a 429 for it, while a second address behind the same proxy was unaffected.
 

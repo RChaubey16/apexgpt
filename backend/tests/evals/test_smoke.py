@@ -111,6 +111,7 @@ def test_ask_sends_question_and_history() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         seen["path"] = request.url.path
         seen["body"] = json.loads(request.content)
+        seen["bypass"] = request.headers.get("x-answer-limit-bypass")
         return httpx.Response(200, text=ANSWER)
 
     q = question(
@@ -125,6 +126,19 @@ def test_ask_sends_question_and_history() -> None:
         {"role": "user", "content": "Who is Lewis Hamilton?"}
     ]
     assert result.status == 200 and result.observed is not None
+    assert seen["bypass"] is None  # no token, no header
+
+
+def test_ask_sends_the_daily_limit_bypass_token() -> None:
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["bypass"] = request.headers.get("x-answer-limit-bypass")
+        return httpx.Response(200, text=ANSWER)
+
+    token = "t" * 40
+    ask(_client(handler), API, STATS_Q, bypass_token=token)
+    assert seen["bypass"] == token
 
 
 @pytest.mark.parametrize(
@@ -152,6 +166,7 @@ CIRCUITS = {
     "season": 2026, "stale": False,
     "circuits": [{"circuit_id": "madring"}, {"circuit_id": "yas_marina"}],
 }  # fmt: skip
+QUOTA = {"limit": 3, "used": 0, "remaining": 3, "resets_at": "2026-12-04T00:00:00Z"}
 CIRCUIT = {
     "circuit_id": "yas_marina", "layout": {"points": [[0, 0, 0]] * 526},
     "facts": {"grands_prix": 17}, "facts_unavailable": False, "stale": False,
@@ -188,6 +203,8 @@ def site(**overrides):  # noqa: ANN003, ANN201
                 return httpx.Response(200, json=CIRCUITS)
             if request.url.path == "/api/circuits/yas_marina":
                 return httpx.Response(200, json=CIRCUIT)
+            if request.url.path == "/api/quota":
+                return httpx.Response(200, json=QUOTA)
             return httpx.Response(404)
         if request.url.host == fe_host:
             if request.url.path == "/api/health":
@@ -206,7 +223,7 @@ def test_infra_checks_pass_on_a_healthy_site() -> None:
     assert [c.name for c in checks][0] == "backend /health/ready"  # first: wakes Neon
     assert all(c.ok for c in checks), [c for c in checks if not c.ok]
     assert ready == 0.5
-    assert len(checks) == 9
+    assert len(checks) == 10
     season = next(c for c in checks if c.name == "backend /api/season/current")
     assert season.detail == (
         "HTTP 200, 2026 after round 21, next Qatar Grand Prix, stale False"
@@ -215,6 +232,8 @@ def test_infra_checks_pass_on_a_healthy_site() -> None:
     assert circuits.detail == (
         "HTTP 200, 2 circuits; yas_marina: HTTP 200, 526 points, facts yes"
     )
+    quota = next(c for c in checks if c.name == "backend /api/quota")
+    assert quota.detail == "HTTP 200, limit 3, remaining 3"
 
 
 @pytest.mark.parametrize(
@@ -305,6 +324,22 @@ def test_infra_checks_pass_on_a_healthy_site() -> None:
             "backend /api/circuits",
         ),
         (
+            {
+                "GET api.apexgpt.example/api/quota": lambda r: httpx.Response(
+                    503, json={"detail": "unavailable"}
+                )
+            },
+            "backend /api/quota",
+        ),
+        (
+            {
+                "GET api.apexgpt.example/api/quota": lambda r: httpx.Response(
+                    200, json={**QUOTA, "limit": 0, "remaining": None}
+                )
+            },
+            "backend /api/quota",
+        ),
+        (
             {"GET apexgpt.example/api/health": lambda r: httpx.Response(502)},
             "frontend /api/health",
         ),
@@ -361,7 +396,7 @@ def test_a_whole_run_paces_questions_and_scores_them() -> None:
     assert any("FAIL stats-b" in line and "(cached)" in line for line in lines)
 
     text = render(report, "2026-11-26T10:00:00+00:00")
-    assert "**FAIL**: infrastructure 9/9, answers 1/2" in text
+    assert "**FAIL**: infrastructure 10/10, answers 1/2" in text
     assert "| `stats-a` | ok |" in text
     assert "answer: missing ['104']" in text
     assert "## Failed answers" in text
@@ -437,15 +472,20 @@ def test_cli_smoke_with_a_fake_site(
     import evals.smoke as smoke_module
 
     monkeypatch.setattr(cli, "SMOKE_DIR", tmp_path)
+    token = "b" * 40
+    monkeypatch.setenv("ANSWER_LIMIT_BYPASS_TOKEN", token)
+    seen = []
     real = smoke_module.run_smoke
-    monkeypatch.setattr(
-        smoke_module,
-        "run_smoke",
-        lambda f, a, qs, delay: real(f, a, qs[:1], delay=0, client=site()),
-    )
+
+    def fake(f, a, qs, delay, bypass_token):  # noqa: ANN001, ANN202
+        seen.append(bypass_token)
+        return real(f, a, qs[:1], delay=0, client=site(), bypass_token=bypass_token)
+
+    monkeypatch.setattr(smoke_module, "run_smoke", fake)
     assert cli.main(["smoke", "--frontend", FRONTEND, "--api", API]) == 0
     [report] = tmp_path.glob("*.md")
     assert "**PASS**" in report.read_text()
+    assert seen == [token]  # from the environment
 
 
 def test_cli_smoke_exits_1_when_something_fails(
@@ -459,8 +499,11 @@ def test_cli_smoke_exits_1_when_something_fails(
     monkeypatch.setattr(
         smoke_module,
         "run_smoke",
-        lambda f, a, qs, delay: real(f, a, qs[:1], delay=0, client=broken),
+        lambda f, a, qs, delay, bypass_token: real(
+            f, a, qs[:1], delay=0, client=broken
+        ),
     )
+    monkeypatch.delenv("ANSWER_LIMIT_BYPASS_TOKEN", raising=False)
     assert cli.main(["smoke", "--frontend", FRONTEND, "--api", API]) == 1
     [report] = tmp_path.glob("*.md")
     assert "**FAIL**" in report.read_text()

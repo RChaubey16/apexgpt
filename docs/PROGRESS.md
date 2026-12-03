@@ -22,8 +22,8 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
 | **Health** | Production smoke test PASS on v1.2.0 (infrastructure 9/9, answers 8/8) · weekly encrypted backup verified by a test restore |
-| **In progress** | Phase 10 (v1.3.0, a daily answer limit) is planned in [PLAN.md](./PLAN.md), then Phase 11 (v1.4.0, an animated lap); the build starts with F10.1 when the user says to start |
-| **Last updated** | 2026-11-30 |
+| **In progress** | Phase 10 (v1.3.0, a daily answer limit): F10.1, the limit in the API, is in review. Then F10.2 (the chat) and Phase 11 (v1.4.0, an animated lap) |
+| **Last updated** | 2026-12-03 |
 
 **What v1.2.0 adds:**
 - Circuit pages: every track on the 2026 calendar in 3D (elevation, numbered turns), with its race, key figures, lap record and history.
@@ -41,7 +41,7 @@ The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v120).
 
 ## Next up
 
-**Build Phase 10** ([PLAN.md](./PLAN.md)) one feature at a time, starting with **F10.1, the daily answer limit in the API**, once the user says to start. Then **Phase 11**, the animated lap (F11.1's questions are already settled).
+**Finish Phase 10** ([PLAN.md](./PLAN.md)): after F10.1 merges, **F10.2, the allowance in the chat**. Then set `ANSWER_LIMIT_SECRET` and `ANSWER_LIMIT_BYPASS_TOKEN` in Coolify, deploy, smoke test (with the token) and tag `v1.3.0`. Then **Phase 11**, the animated lap (F11.1's questions are already settled).
 
 After Phase 11, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
 
@@ -61,11 +61,11 @@ Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · 
 | F11.2 Animated lap | `feature/animated-lap` | | ⬜ | |
 | Deploy, smoke test, tag `v1.4.0` | | | ⬜ | |
 
-### Phase 10: v1.3.0, a daily answer limit ⬜ planned ([plan](./PLAN.md#phase-10-v130-a-daily-answer-limit))
+### Phase 10: v1.3.0, a daily answer limit 🟡 in progress ([plan](./PLAN.md#phase-10-v130-a-daily-answer-limit))
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
-| F10.1 Daily answer limit (API) | `feature/daily-answer-limit` | | ⬜ | |
+| F10.1 Daily answer limit (API) | `feature/daily-answer-limit` | | 🔍 | `answer_quota` table (migration 0010): HMAC-SHA256 of the IP (IPv6 by /64) under `ANSWER_LIMIT_SECRET`, the UTC day, the count; rows older than 2 days purged on each take. `POST /api/chat` takes one atomically (`INSERT … ON CONFLICT … WHERE used < limit`) after the body validates, gives it back for a cached answer (follow-ups included) or an error; over the limit a 429 `{detail, code: "daily_limit", resets_at}` with `Retry-After` to midnight UTC, before any LLM work. `done` gains `answers_left`; `GET /api/quota` (`RATE_LIMIT_QUOTA`). Fails open if the database is down. `X-Answer-Limit-Bypass` = `ANSWER_LIMIT_BYPASS_TOKEN` (constant-time) for the smoke test, which sends it from the environment and checks `/api/quota` (infrastructure now 10 checks). Production won't start without the secret while the limit is on |
 | F10.2 Daily answer limit (chat) | `feature/answer-limit-ui` | | ⬜ | |
 | Deploy, smoke test, tag `v1.3.0` | | | ⬜ | |
 
@@ -129,6 +129,7 @@ Carried over from the MVP (each tag is the feature where the issue was found). �
 - **GitHub disables scheduled workflows** after 60 days without commits. If the weekly backup stops, re-enable it under **Actions**. *(F7.3)*
 
 ### Behaviour worth knowing (by design, for now)
+- **The daily answer limit is per IP address,** so people behind one address (an office, a university, carrier-grade NAT) share the 3 answers, and changing networks gives 3 more. Without `ANSWER_LIMIT_SECRET` (development), the key is random at each start, so counts reset on a restart. *(F10.1)*
 - **Turn numbers are curated** (`ingestion/circuits/corners.py`), checked against the Wikimedia Commons maps and by the user. Lower confidence: Spa (its map has 20 turns, the official count is 19), Yas Marina (map unnumbered), Madring (new) and Baku's castle section. A changed layout needs its outline, turns and `LAYOUT_SINCE` year updated together. *(F9.1/F9.2)*
 - **Elevation is approximate:** NASA SRTM, smoothed. Marina Bay is drawn flat because the terrain data reads its buildings. *(F9.1)*
 - **The docker compose frontend can serve stale CSS** after git switches branches: its dev server's file watcher misses changes on the bind mount. `docker compose restart frontend` fixes it. *(F8.7)*

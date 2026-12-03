@@ -11,6 +11,17 @@ client over its rate limit (RATE_LIMIT_CHAT, F4.4) gets a 429 with Retry-After.
 A repeated question may be answered from the cache (F4.4): the same events,
 with `cached: true` in `done` (and the tokens this request spent, usually 0).
 
+Daily answer limit (F10.1, app/quota): each new answer takes one of the
+visitor's ANSWER_LIMIT_PER_DAY, before any LLM work. One answered from the
+cache, or ending in `error`, is given back (an answer the client walks away
+from still counts: the LLM ran). Over the limit, a 429 before anything streams:
+
+    {"detail": "...", "code": "daily_limit", "resets_at": "2026-12-04T00:00:00Z"}
+
+with Retry-After (seconds to midnight UTC). `done` gains `answers_left`: the
+visitor's new answers left today, or null when they aren't counted (no limit,
+the smoke test's bypass header, or the count's database unreachable).
+
 Response: `text/event-stream`. Each event is `event: <type>` plus one JSON
 `data:` line:
 
@@ -23,7 +34,7 @@ Response: `text/event-stream`. Each event is `event: <type>` plus one JSON
 | citation | {"id", "title", "url", "section", "season"}                 | a source is cited for the first time |
 | done     | {"question", "provider", "model", "sources": [ids], "tools", | the answer is complete |
 |          |  "latency_ms", "prompt_tokens", "completion_tokens",         | |
-|          |  "cached"}                                                   | |
+|          |  "cached", "answers_left"}                                   | |
 | error    | {"message"}                                                  | no answer (safe to show); the stream ends |
 
 The plan lists token/citation/table/done/error; `tool` is added because the
@@ -37,8 +48,8 @@ import time
 from collections.abc import Iterator, Sequence
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, Header, Request, status
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.answer.followups import (
@@ -56,7 +67,14 @@ from app.answer.orchestrator import (
     TokenEvent,
     ToolEvent,
 )
-from app.core.rate_limit import rate_limit
+from app.core.rate_limit import client_key, rate_limit
+from app.quota import (
+    BYPASS_HEADER,
+    AnswerQuota,
+    DailyLimitExceeded,
+    Ticket,
+    iso_utc,
+)
 from app.retrieval.search import MAX_QUERY_CHARS
 
 logger = logging.getLogger(__name__)
@@ -70,6 +88,7 @@ SSE_HEADERS = {
     "Connection": "keep-alive",
 }
 GENERIC_ERROR = "Something went wrong while answering; please try again"
+DAILY_LIMIT_CODE = "daily_limit"
 
 
 class ChatMessage(BaseModel):
@@ -95,6 +114,26 @@ def get_orchestrator(request: Request) -> Orchestrator:
     return request.app.state.orchestrator
 
 
+def get_answer_quota(request: Request) -> AnswerQuota:
+    return request.app.state.answer_quota
+
+
+def daily_limit_response(exc: DailyLimitExceeded) -> JSONResponse:
+    noun = "answer" if exc.limit == 1 else "answers"
+    return JSONResponse(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        content={
+            "detail": (
+                f"You've used today's {exc.limit} {noun}; more are available "
+                "at midnight UTC"
+            ),
+            "code": DAILY_LIMIT_CODE,
+            "resets_at": iso_utc(exc.resets_at),
+        },
+        headers={"Retry-After": str(exc.retry_after)},
+    )
+
+
 def sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -110,9 +149,20 @@ def event_frames(
     orchestrator: Orchestrator,
     question: str,
     history: Sequence[HistoryMessage] = (),
+    quota: AnswerQuota | None = None,
+    ticket: Ticket | None = None,
 ) -> Iterator[str]:
     """SSE frames for one question; always ends with `done` or `error`. Logs
-    one `chat` event when the stream ends (or the client goes away)."""
+    one `chat` event when the stream ends (or the client goes away). The
+    `ticket` (the answer taken from the daily limit) is given back to `quota`
+    if the answer is cached or fails."""
+
+    def refund() -> None:
+        nonlocal ticket
+        if quota is not None and ticket is not None:
+            ticket = quota.refund(ticket)
+            record["refunded"] = True
+
     started = time.perf_counter()
     record: dict[str, Any] = {
         "outcome": "disconnected",  # unless the stream reaches done or error
@@ -161,6 +211,8 @@ def event_frames(
                     llm_calls=a.llm_calls,
                     cached=a.cached,
                 )
+                if a.cached:
+                    refund()
                 yield sse(
                     "done",
                     {
@@ -173,21 +225,27 @@ def event_frames(
                         "prompt_tokens": a.prompt_tokens,
                         "completion_tokens": a.completion_tokens,
                         "cached": a.cached,
+                        "answers_left": (
+                            ticket.remaining if ticket is not None else None
+                        ),
                     },
                 )
     except AnswerUnavailableError as exc:
         record.update(outcome="error", error=str(exc))
+        refund()
         yield sse("error", {"message": str(exc)})
     except (
         ValueError
     ) as exc:  # the question failed normalisation (e.g. only control chars)
         record.update(outcome="error", error=str(exc))
+        refund()
         yield sse("error", {"message": str(exc)})
     except Exception as exc:  # never a traceback in the stream
         logger.exception("Chat stream failed")
         record.update(
             outcome="error", error=GENERIC_ERROR, error_type=type(exc).__name__
         )
+        refund()
         yield sse("error", {"message": GENERIC_ERROR})
     finally:
         record["latency_ms"] = round((time.perf_counter() - started) * 1000)
@@ -202,12 +260,24 @@ def event_frames(
 )
 def chat(
     body: ChatRequest,
+    request: Request,
     orchestrator: Annotated[Orchestrator, Depends(get_orchestrator)],
-) -> StreamingResponse:
+    quota: Annotated[AnswerQuota, Depends(get_answer_quota)],
+    bypass: Annotated[str | None, Header(alias=BYPASS_HEADER)] = None,
+) -> Response:
+    # Taken here, after the body is validated, so a 422 costs nothing.
+    ticket = None
+    if not quota.bypassed(bypass):
+        try:
+            ticket = quota.take(client_key(request))
+        except DailyLimitExceeded as exc:
+            return daily_limit_response(exc)
     # A sync generator: Starlette iterates it in a worker thread, and closes it
     # (ending the LLM stream) if the client disconnects.
     return StreamingResponse(
-        event_frames(orchestrator, body.question, body.history_messages()),
+        event_frames(
+            orchestrator, body.question, body.history_messages(), quota, ticket
+        ),
         media_type="text/event-stream",
         headers=SSE_HEADERS,
     )

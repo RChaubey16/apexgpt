@@ -14,6 +14,9 @@ def make_settings(**overrides: object) -> Settings:
     values: dict[str, object] = {
         "database_url": UNREACHABLE_DATABASE_URL,
         "database_connect_timeout": 1,
+        # The daily answer limit counts in the database, which unit tests never
+        # reach; its tests turn it on (tests/quota, tests/test_quota_api.py).
+        "answer_limit_per_day": 0,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

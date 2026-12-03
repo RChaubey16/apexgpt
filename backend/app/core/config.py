@@ -8,7 +8,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AnyHttpUrl, SecretStr, TypeAdapter, field_validator
+from pydantic import (
+    AnyHttpUrl,
+    SecretStr,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -114,6 +120,18 @@ class Settings(BaseSettings):
     # The circuits endpoints (F9.2) are cached too (layouts in memory, facts
     # once per circuit); a visitor browsing circuits makes a few requests each.
     rate_limit_circuits: str = "60/minute;2000/day"
+    # GET /api/quota (F10.1): one small database read per page load.
+    rate_limit_quota: str = "60/minute;2000/day"
+    # Daily answer limit (F10.1): new answers per visitor (IP address, IPv6 by
+    # /64) per UTC day; cached answers and errors don't count. 0 = no limit.
+    answer_limit_per_day: int = 3
+    # Key for hashing visitors' addresses (HMAC-SHA256), at least 32
+    # characters. Required in production while the limit is on; elsewhere a
+    # random one is made at startup (so counts reset on a restart).
+    answer_limit_secret: SecretStr | None = None
+    # A request with this value in the X-Answer-Limit-Bypass header isn't
+    # counted (the production smoke test). At least 32 characters; blank = none.
+    answer_limit_bypass_token: SecretStr | None = None
     # In-memory answer cache (F4.4): entries (0 = off) and seconds each lives.
     answer_cache_size: int = 256
     answer_cache_ttl_seconds: int = 86_400
@@ -243,6 +261,7 @@ class Settings(BaseSettings):
         "rate_limit_feedback",
         "rate_limit_season",
         "rate_limit_circuits",
+        "rate_limit_quota",
     )
     @classmethod
     def _validate_rate_limit(cls, value: str) -> str:
@@ -250,6 +269,44 @@ class Settings(BaseSettings):
 
         parse_limits(value)
         return value.strip()
+
+    @field_validator("answer_limit_per_day")
+    @classmethod
+    def _validate_answer_limit(cls, value: int) -> int:
+        if not 0 <= value <= 1000:
+            raise ValueError("ANSWER_LIMIT_PER_DAY must be between 0 and 1000")
+        return value
+
+    @field_validator("answer_limit_secret", "answer_limit_bypass_token", mode="before")
+    @classmethod
+    def _blank_secret_is_unset(cls, value: object) -> object:
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            return None
+        return raw.strip() if isinstance(raw, str) else raw
+
+    @field_validator("answer_limit_secret", "answer_limit_bypass_token")
+    @classmethod
+    def _validate_limit_secret_length(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value()) < 32:
+            raise ValueError(
+                "ANSWER_LIMIT_SECRET and ANSWER_LIMIT_BYPASS_TOKEN must be at "
+                "least 32 characters"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _require_limit_secret_in_production(self) -> "Settings":
+        if (
+            self.is_production
+            and self.answer_limit_per_day > 0
+            and self.answer_limit_secret is None
+        ):
+            raise ValueError(
+                "ANSWER_LIMIT_SECRET must be set in production while "
+                "ANSWER_LIMIT_PER_DAY is above 0"
+            )
+        return self
 
     @field_validator("answer_cache_size")
     @classmethod

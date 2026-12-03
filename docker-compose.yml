@@ -86,6 +86,11 @@ services:
       RATE_LIMIT_SEASON: ${RATE_LIMIT_SEASON:-60/minute;2000/day}
       # Circuit pages (F9.2): cached layouts and facts.
       RATE_LIMIT_CIRCUITS: ${RATE_LIMIT_CIRCUITS:-60/minute;2000/day}
+      # Daily answer limit (F10.1): new answers per visitor per UTC day.
+      ANSWER_LIMIT_PER_DAY: ${ANSWER_LIMIT_PER_DAY:-3}
+      ANSWER_LIMIT_SECRET: ${ANSWER_LIMIT_SECRET:-}
+      ANSWER_LIMIT_BYPASS_TOKEN: ${ANSWER_LIMIT_BYPASS_TOKEN:-}
+      RATE_LIMIT_QUOTA: ${RATE_LIMIT_QUOTA:-60/minute;2000/day}
       JOLPICA_BASE_URL: ${JOLPICA_BASE_URL:-https://api.jolpi.ca/ergast/f1}
       SEASON_CACHE_TTL_SECONDS: ${SEASON_CACHE_TTL_SECONDS:-600}
       # JSON-lines log, rotated by size (F4.5); data/logs/ on the host.
