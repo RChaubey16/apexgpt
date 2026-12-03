@@ -17,6 +17,8 @@ def test_every_committed_layout_loads() -> None:
     assert (yas.turns, yas.direction, yas.length_m) == (16, "anticlockwise", 5281)
     assert [c.number for c in yas.corners] == list(range(1, 17))
     assert layouts["marina_bay"].elevation.flat
+    assert len(yas.lap.speeds_kph) == len(yas.points)
+    assert 80_000 < yas.lap.lap_time_ms < 92_000  # the record is 1:25.637
 
 
 def test_every_layout_has_a_layout_since_year() -> None:
@@ -51,7 +53,9 @@ def test_load_layouts_from_a_directory(layouts_copy: Path) -> None:
     [
         {"turns": 20},  # the corners no longer match the official count
         {"corners": []},
-        {"schema_version": 2},
+        {"schema_version": 1},  # before the modelled lap
+        {"lap": {"lap_time_ms": 80000, "speeds_kph": [200.0]}},  # one per point
+        {"lap": {"lap_time_ms": 0, "speeds_kph": []}},
         {"direction": "sideways"},
         {"points": [[0, 0, 0]]},
         {"unexpected": True},

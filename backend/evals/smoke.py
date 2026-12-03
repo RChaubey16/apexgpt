@@ -8,9 +8,9 @@
    call after 5+ idle minutes includes Neon waking up), /docs hidden, and CORS
    allowing the frontend's origin and nothing else, /api/season/current
    (F8.3) serving fresh standings from Jolpica, and /api/circuits (F9.2)
-   listing the calendar, with one circuit's page carrying its 3D layout and
-   facts from the database, and /api/quota (F10.1) reading the daily answer
-   count from the database.
+   listing the calendar, with one circuit's page carrying its 3D layout (and
+   its modelled lap, F11.1) and facts from the database, and /api/quota
+   (F10.1) reading the daily answer count from the database.
 2. Answers: the golden questions marked `smoke: true`, asked through
    POST /api/chat and scored with the deterministic checks (answer values,
    tools, sources, follow-up rewrites). No LLM judge: the result is repeatable
@@ -269,16 +269,20 @@ def infra_checks(
         page = client.get(f"{api}/api/circuits/{circuit_id}")
         body = _json(page)
         layout = body.get("layout") or {}
+        points = len(layout.get("points") or [])
+        lap = layout.get("lap") or {}
         ok = (
             page.status_code == 200
-            and len(layout.get("points") or []) >= 100
+            and points >= 100
+            and len(lap.get("speeds_kph") or []) == points  # F11.1
             and isinstance(body.get("facts"), dict)
             and body.get("facts_unavailable") is False
             and _json(r).get("stale") is False
         )
         detail = (
             f"HTTP {r.status_code}, {len(listed)} circuits; {circuit_id}: "
-            f"HTTP {page.status_code}, {len(layout.get('points') or [])} points, "
+            f"HTTP {page.status_code}, {points} points, "
+            f"modelled lap {'yes' if lap.get('speeds_kph') else 'no'}, "
             f"facts {'yes' if isinstance(body.get('facts'), dict) else 'no'}"
         )
         return InfraCheck("backend /api/circuits", ok, detail)

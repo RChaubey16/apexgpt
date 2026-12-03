@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from circuits import __main__ as cli
-from circuits import geometry, layout
+from circuits import geometry, layout, speed
 from circuits.calendar import CircuitSource
 from circuits.layout import CircuitLayout, build_layout
 
@@ -60,6 +60,13 @@ def test_build_layout() -> None:
         round(0.75 * n),
     ]
     assert built.source.outline_ref
+    # A ~3.15 km circle: one long, fast bend, driven at a steady speed.
+    speeds = built.lap.speeds_kph
+    assert len(speeds) == n
+    assert max(speeds) - min(speeds) < 0.02 * max(speeds)
+    assert built.lap.lap_time_ms == pytest.approx(
+        3150 / (min(speeds) / 3.6) * 1000, rel=0.02
+    )
 
 
 def test_build_layout_reverses_an_outline_drawn_the_wrong_way() -> None:
@@ -108,6 +115,10 @@ def valid_layout_data() -> dict[str, object]:
         lambda d: d["elevation"].update(flat=True),  # flat, but with values
         lambda d: d.update(direction="sideways"),
         lambda d: d.update(extra=1),
+        lambda d: d["lap"]["speeds_kph"].pop(),  # one speed short
+        lambda d: d["lap"]["speeds_kph"].__setitem__(0, 0),  # standing still
+        lambda d: d["lap"].update(lap_time_ms=0),
+        lambda d: d.update(schema_version=1),
     ],
 )
 def test_layout_model_rejects_inconsistent_data(change: object) -> None:
@@ -147,6 +158,31 @@ def test_cli_writes_one_file_per_circuit(
         == 0
     )
     assert capsys.readouterr().out.startswith("yas_marina (")
+
+
+def test_cli_calibrates_against_the_committed_layouts(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    car = speed.CAR
+    monkeypatch.setattr(speed, "GRID", {k: (v,) for k, v in car.__dict__.items()})
+    assert cli.main(["--calibrate"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith(f"{car}\n")
+    assert "yas_marina" in out and "madring" not in out
+    assert "worst " in out
+
+
+def test_cli_calibration_fails_outside_the_tolerance(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    slow = {**speed.CAR.__dict__, "power": 300.0}
+    monkeypatch.setattr(speed, "GRID", {k: (v,) for k, v in slow.items()})
+    assert cli.main(["--calibrate"]) == 1
+    assert "worst " in capsys.readouterr().out
+
+
+def test_cli_calibration_needs_every_layout(tmp_path: Path) -> None:
+    assert cli.main(["--calibrate", "--out", str(tmp_path)]) == 1
 
 
 def test_cli_fails_cleanly_when_a_download_fails(

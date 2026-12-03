@@ -108,16 +108,18 @@ The curated topic list is the most valuable part of the corpus: it targets the "
 
 ### 3a. Circuit layouts (F9.1)
 
-The 3D track view's data is **files, not database rows**: one JSON file per circuit on the current calendar in `backend/app/circuits/layouts/` (~280 KB for 23), generated offline and committed.
+The 3D track view's data is **files, not database rows**: one JSON file per circuit on the current calendar in `backend/app/circuits/layouts/` (~310 KB for 23), generated offline and committed.
 
 | | Source | Licence |
 |---|---|---|
 | Centre line, official length | [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) GeoJSON, pinned to one commit | MIT |
 | Elevation | NASA SRTM 30 m via the public [OpenTopoData](https://www.opentopodata.org/) API | Public domain |
 | Turn numbers | Curated in `ingestion/circuits/corners.py`, checked against the maps on Wikimedia Commons | Ours |
+| Modelled speeds (F11.1) | Our speed model (`ingestion/circuits/speed.py`), calibrated against the lap records in `ingestion/circuits/records.py` (from the 1950–2025 data, via `GET /api/circuits/{id}`) | Ours |
 
 - **Regenerate:** `cd ingestion && uv run python -m circuits` (downloads are cached in `data/circuits/`). A new circuit needs a row in `circuits/calendar.py` and its turns in `circuits/corners.py` (`--propose-corners` drafts them).
-- **Each file:** the centre line as `[x, y, z]` in metres, every ~10 m from the start line in the driving direction (x east, y north, z above the lowest point), the numbered turns as indices into it, and the official length, turn count and direction.
+- **Each file (schema 2):** the centre line as `[x, y, z]` in metres, every ~10 m from the start line in the driving direction (x east, y north, z above the lowest point), the numbered turns as indices into it, the official length, turn count and direction, and the **modelled lap** (F11.1): a speed in km/h for every point and the lap time over the official length.
+- **The modelled lap is not telemetry.** A quasi-steady-state simulation: each point's top speed from the corner's radius (grip plus downforce), then a forward pass for acceleration (power, the grip left from cornering, drag) and a backward pass for braking. One car for every circuit, fitted with `python -m circuits --calibrate` (the car whose worst error is smallest): every modelled lap is within ±4.8% of its record (the requirement is ±7%), top speed ≈ 334 km/h. Elevation, gears, tyres and the racing line are left out; the grip is an effective value that also stands in for the racing line. After changing the model or the car, regenerate the files (a test checks they match).
 - **F1's own timing data (FastF1) isn't used:** its source, F1's timing archive, now needs an F1 account (checked 2026-11-30).
 
 ---

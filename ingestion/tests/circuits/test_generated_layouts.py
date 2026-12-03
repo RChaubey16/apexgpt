@@ -6,11 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from circuits import geometry
+from circuits import geometry, speed
 from circuits.__main__ import DEFAULT_OUT
 from circuits.calendar import BY_ID, CIRCUITS
 from circuits.corners import CORNERS
 from circuits.layout import CircuitLayout
+from circuits.records import LAP_RECORDS
 
 IDS = [c.circuit_id for c in CIRCUITS]
 
@@ -83,8 +84,48 @@ def test_monaco_starts_on_the_pit_straight() -> None:
 def test_files_are_compact_json() -> None:
     text = (DEFAULT_OUT / "spa.json").read_text()
     assert text.endswith("\n")
-    assert json.loads(text)["schema_version"] == 1
+    assert json.loads(text)["schema_version"] == 2
     assert ", " not in text
+
+
+def test_every_circuit_but_the_new_one_has_a_lap_record() -> None:
+    assert set(LAP_RECORDS) == set(IDS) - {"madring"}  # first raced in 2026
+    assert list(LAP_RECORDS) == [c for c in IDS if c in LAP_RECORDS]
+
+
+@pytest.mark.parametrize("circuit_id", sorted(LAP_RECORDS))
+def test_modelled_lap_is_close_to_the_record(circuit_id: str) -> None:
+    modelled = load(circuit_id).lap.lap_time_ms
+    record = LAP_RECORDS[circuit_id].time_ms
+    assert modelled == pytest.approx(record, rel=speed.TOLERANCE)
+
+
+@pytest.mark.parametrize("circuit_id", IDS)
+def test_files_carry_the_current_model(circuit_id: str) -> None:
+    # Regenerate (python -m circuits) after changing the model or the car.
+    layout = load(circuit_id)
+    lap = speed.simulate_lap([(x, y) for x, y, _ in layout.points], layout.length_m)
+    assert layout.lap.lap_time_ms == round(lap.lap_time * 1000)
+    assert layout.lap.speeds_kph == [round(v * 3.6, 1) for v in lap.speeds]
+
+
+@pytest.mark.parametrize(
+    ("circuit_id", "turn"),
+    [
+        ("monaco", 6),  # the Fairmont hairpin
+        ("spa", 1),  # La Source
+        ("suzuka", 11),  # the hairpin
+        ("silverstone", 7),  # the Loop
+        ("monza", 2),  # the first chicane
+    ],
+)
+def test_slowest_point_is_the_slowest_corner(circuit_id: str, turn: int) -> None:
+    layout = load(circuit_id)
+    speeds = layout.lap.speeds_kph
+    slowest = speeds.index(min(speeds))
+    apex = layout.corners[turn - 1].index
+    assert abs(slowest - apex) <= 3
+    assert min(speeds) < 100 < 300 < max(speeds)
 
 
 def test_default_out_is_the_backend() -> None:
