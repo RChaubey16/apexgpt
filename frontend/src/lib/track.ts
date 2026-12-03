@@ -173,6 +173,8 @@ export const TRACK_COLORS = {
   chequerLight: "#f2f2f5",
   /** Cyan: clear of the speed colours at both ends (red and pale). */
   car: "#2ad4ff",
+  /** The car's wheels, wings and cockpit. */
+  carDark: "#1c1c26",
 } as const;
 
 /**

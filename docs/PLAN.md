@@ -58,5 +58,6 @@ None left. F11.2's were settled with the user (2026-12-03):
 
 **F11.2, as built:**
 - **Speed colours:** F1 red (slow) through amber to pale (fast), rising in lightness with the speed (checked against the dark surface). The car is cyan, clear of both ends.
+- **The car** is a stylised F1 car built from boxes and wheels (no model file, nothing to download): a cyan body with dark wings, wheels and cockpit, drawn 4 track widths long so it reads at the default zoom, facing along the track. It replaced a plain marker after the user's review.
 - **Turn labels** float a little higher above their apexes, so the car passes under them rather than behind them.
 - **Without WebGL** the car drives the 2D plan, which also takes the speed colours.

@@ -25,11 +25,13 @@ import {
   DoubleSide,
   GridHelper,
   Vector3,
+  type Group,
   type Mesh,
   type PerspectiveCamera,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+import { CAR_PARTS, carScale, lookAhead } from "@/lib/car";
 import { lapPosition, type LapTimeline } from "@/lib/lap";
 import {
   SCENE_SIZE,
@@ -205,10 +207,12 @@ function Car({
   timeline: LapTimeline;
   timeRef: RefObject<number>;
 }) {
-  const marker = useRef<Mesh>(null);
+  const body = useRef<Group>(null);
   const trailMesh = useRef<Mesh>(null);
   const trail = useRef<{ positions: Float32Array; colors: Float32Array } | null>(null);
-  const radius = trackWidth() * 0.85;
+  const scale = carScale();
+  const lift = trackWidth() * 0.05; // just clear of the ribbon
+  const ahead = useMemo(() => new Vector3(), []);
 
   // The trail's buffers are rewritten every frame, never reallocated.
   useEffect(() => {
@@ -232,8 +236,14 @@ function Car({
 
   useFrame(() => {
     const at = lapPosition(timeline, timeRef.current);
-    const [x, y, z] = pointBetween(points, at.index, at.fraction);
-    marker.current?.position.set(x, y + radius * 0.6, z);
+    const car = body.current;
+    if (car) {
+      const [x, y, z] = pointBetween(points, at.index, at.fraction);
+      const [ax, ay, az] = lookAhead(points, at.index, at.fraction);
+      car.position.set(x, y + lift, z);
+      // Nose (+z) along the track, pitched with the climbs.
+      car.lookAt(ahead.set(ax, ay + lift, az));
+    }
     const mesh = trailMesh.current;
     if (!mesh || !trail.current) return;
     writeTrail(points, at.index, at.fraction, trail.current);
@@ -254,10 +264,27 @@ function Car({
           depthWrite={false}
         />
       </mesh>
-      <mesh ref={marker}>
-        <sphereGeometry args={[radius, 20, 14]} />
-        <meshBasicMaterial color={TRACK_COLORS.car} />
-      </mesh>
+      <group ref={body} scale={scale}>
+        {CAR_PARTS.map((part, i) =>
+          part.kind === "box" ? (
+            <mesh key={i} position={part.at}>
+              <boxGeometry args={part.size} />
+              <meshLambertMaterial
+                color={part.finish === "body" ? TRACK_COLORS.car : TRACK_COLORS.carDark}
+              />
+            </mesh>
+          ) : (
+            <mesh key={i} position={part.at} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[part.radius, part.radius, part.width, 16]} />
+              <meshLambertMaterial color={TRACK_COLORS.carDark} />
+            </mesh>
+          ),
+        )}
+      </group>
+      {/* Lit materials only on the car: the track's are unlit, so these
+          lights leave it as it was. */}
+      <ambientLight intensity={1.1} />
+      <directionalLight position={[0.4, 1, 0.3]} intensity={1.6} />
     </>
   );
 }
