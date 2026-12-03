@@ -9,6 +9,8 @@
  * uses them: x east, y up, z south (so north is away from a camera on the south).
  */
 
+import { isLap, type Lap } from "./lap";
+
 export type Point3 = [number, number, number];
 
 export interface Corner {
@@ -27,6 +29,8 @@ export interface CircuitLayout {
   points: Point3[];
   corners: Corner[];
   elevation: { flat: boolean; min_m: number | null; max_m: number | null };
+  /** The modelled lap (F11.1); absent from an older layout. */
+  lap?: Lap;
 }
 
 export const SCENE_SIZE = 100;
@@ -77,7 +81,8 @@ export function isCircuitLayout(v: unknown): v is CircuitLayout {
       corner.index < points.length
     );
   });
-  return pointsOk && cornersOk;
+  const lapOk = o.lap === undefined || isLap(o.lap, points.length);
+  return pointsOk && cornersOk && lapOk;
 }
 
 export interface Bounds {
@@ -166,6 +171,8 @@ export const TRACK_COLORS = {
   ground: "#2f2f3b",
   chequerDark: "#14141c",
   chequerLight: "#f2f2f5",
+  /** Cyan: clear of the speed colours at both ends (red and pale). */
+  car: "#2ad4ff",
 } as const;
 
 /**
@@ -208,11 +215,71 @@ export function trackWidth(): number {
   return SCENE_SIZE * TRACK_WIDTH_SHARE;
 }
 
-/** The tarmac ribbon around the whole lap. */
-export function ribbon(points: Point3[]): Strip {
+/** The tarmac ribbon around the whole lap, or coloured point by point (the
+ * speed colours, as hex). */
+export function ribbon(points: Point3[], colors?: string[]): Strip {
   const w = trackWidth() / 2;
   const all = points.map((_, i) => i);
-  return band(points, w, -w, 0, all, () => hexToRgba(TRACK_COLORS.tarmac), true);
+  const tarmac = hexToRgba(TRACK_COLORS.tarmac);
+  const color = colors ? (i: number) => hexToRgba(colors[i]) : () => tarmac;
+  return band(points, w, -w, 0, all, color, true);
+}
+
+/** The point `fraction` of the way from point `index` to the next. */
+export function pointBetween(points: Point3[], index: number, fraction: number): Point3 {
+  const n = points.length;
+  const a = points[((index % n) + n) % n];
+  const b = points[(((index + 1) % n) + n) % n];
+  return [
+    a[0] + (b[0] - a[0]) * fraction,
+    a[1] + (b[1] - a[1]) * fraction,
+    a[2] + (b[2] - a[2]) * fraction,
+  ];
+}
+
+/** Trail length behind the car, in points (~10 m each). */
+export const TRAIL_POINTS = 14;
+
+/**
+ * The car's trail: a narrow band on the track from TRAIL_POINTS behind the car
+ * up to it, fading out at its tail. Written into `into` (the same buffers every
+ * frame, so nothing is allocated while the car drives).
+ */
+export function writeTrail(
+  points: Point3[],
+  index: number,
+  fraction: number,
+  into: { positions: Float32Array; colors: Float32Array },
+): void {
+  const w = trackWidth() * 0.32;
+  const [r, g, b] = hexToRgba(TRACK_COLORS.car);
+  for (let k = 0; k <= TRAIL_POINTS; k++) {
+    // k = 0 at the tail, TRAIL_POINTS at the car.
+    const back = TRAIL_POINTS - k;
+    const p =
+      back === 0
+        ? pointBetween(points, index, fraction)
+        : pointBetween(points, index - back + 1, 0);
+    const i = (((index - back + 1) % points.length) + points.length) % points.length;
+    const [nx, nz] = leftNormal(points, i);
+    const lift = 0.06;
+    into.positions.set([p[0] + nx * w, p[1] + lift, p[2] + nz * w], k * 6);
+    into.positions.set([p[0] - nx * w, p[1] + lift, p[2] - nz * w], k * 6 + 3);
+    const alpha = 0.85 * (k / TRAIL_POINTS) ** 1.5;
+    into.colors.set([r, g, b, alpha], k * 8);
+    into.colors.set([r, g, b, alpha], k * 8 + 4);
+  }
+}
+
+/** The trail's triangles (fixed: only its positions and colours change). */
+export function trailIndices(): Uint32Array {
+  const indices = new Uint32Array(TRAIL_POINTS * 6);
+  for (let k = 0; k < TRAIL_POINTS; k++) {
+    const a = k * 2;
+    const b = a + 2;
+    indices.set([a, a + 1, b, a + 1, b + 1, b], k * 6);
+  }
+  return indices;
 }
 
 /**
@@ -312,11 +379,15 @@ export function startLine(points: Point3[], squares = 8): Strip {
   };
 }
 
-/** Where each numbered turn's label sits: just above its apex. */
+/** How far above its apex a turn's label floats, in track widths: high
+ * enough that the animated car (F11.2) passes under it, not behind it. */
+export const LABEL_LIFT = 3.2;
+
+/** Where each numbered turn's label sits: above its apex. */
 export function cornerAnchors(points: Point3[], corners: Corner[]): Point3[] {
   return corners.map(({ index }) => {
     const [x, y, z] = points[index];
-    return [x, y + trackWidth() * 1.2, z];
+    return [x, y + trackWidth() * LABEL_LIFT, z];
   });
 }
 
@@ -351,6 +422,23 @@ export function planView(layout: CircuitLayout): PlanView {
       y: pts[index][2],
     })),
   };
+}
+
+/** The plan's points (scene x, and z downwards as SVG draws it). */
+export function planPoints(layout: CircuitLayout): [number, number][] {
+  return scenePoints(layout, 0).map(([x, , z]) => [x, z]);
+}
+
+/** One SVG line per step, for drawing the plan in the speed colours. */
+export function planSegments(
+  layout: CircuitLayout,
+): { x1: number; y1: number; x2: number; y2: number }[] {
+  const pts = planPoints(layout);
+  const n = pts.length;
+  return pts.map(([x1, y1], i) => {
+    const [x2, y2] = pts[(i + 1) % n];
+    return { x1, y1, x2, y2 };
+  });
 }
 
 export function lengthKm(layout: CircuitLayout): string {

@@ -22,7 +22,7 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
 | **Health** | Production smoke test PASS on v1.3.0 (infrastructure 10/10, answers 8/8) · weekly encrypted backup verified by a test restore |
-| **In progress** | Phase 11 (v1.4.0, an animated lap): F11.1, the modelled lap speeds, is in review |
+| **In progress** | Phase 11 (v1.4.0, an animated lap): F11.1 is merged; F11.2, the animation, is in review. Then the v1.4.0 release |
 | **Last updated** | 2026-12-03 |
 
 **What v1.3.0 adds:**
@@ -44,7 +44,7 @@ The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v130).
 
 ## Next up
 
-**Phase 11**, the animated lap ([PLAN.md](./PLAN.md#phase-11-v140-an-animated-lap)): after F11.1 merges, settle F11.2's open questions (playback speed, starting, camera, extras) with the user, then build the animation.
+**Finish Phase 11** ([PLAN.md](./PLAN.md#phase-11-v140-an-animated-lap)): after F11.2 merges, deploy, run the smoke test and tag `v1.4.0`.
 
 After Phase 11, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
 
@@ -60,8 +60,8 @@ Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · 
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
-| F11.1 Modelled lap speeds | `feature/lap-speed-model` | #80 | 🔍 | `ingestion/circuits/speed.py`: a quasi-steady-state lap (corner speed from the radius, a forward pass for power/grip/drag, a backward pass for braking; elevation ignored) with one `Car` for every circuit, fitted by `python -m circuits --calibrate` (smallest worst error) to the 22 lap records in `circuits/records.py` (copied from the live API, 2026-12-03). Every lap within ±4.8% (RMS 2.8%), top ≈ 334 km/h; each circuit's slowest point at its slowest corner. Layouts schema 2: `lap: {lap_time_ms, speeds_kph}`, the 23 files regenerated (~310 KB); the backend accepts only v2; the smoke test checks the circuit page carries the lap |
-| F11.2 Animated lap | `feature/animated-lap` | | ⬜ | |
+| F11.1 Modelled lap speeds | `feature/lap-speed-model` | #80 | ✅ | `ingestion/circuits/speed.py`: a quasi-steady-state lap (corner speed from the radius, a forward pass for power/grip/drag, a backward pass for braking; elevation ignored) with one `Car` for every circuit, fitted by `python -m circuits --calibrate` (smallest worst error) to the 22 lap records in `circuits/records.py` (copied from the live API, 2026-12-03). Every lap within ±4.8% (RMS 2.8%), top ≈ 334 km/h; each circuit's slowest point at its slowest corner. Layouts schema 2: `lap: {lap_time_ms, speeds_kph}`, the 23 files regenerated (~310 KB); the backend accepts only v2; the smoke test checks the circuit page carries the lap |
+| F11.2 Animated lap | `feature/animated-lap` | | 🔍 | A Play button (the car waits on the line; never on its own), ×4 or real time. In 3D a cyan car with a fading trail, placed every frame from a ref (`useLapClock`, capped frames so a background tab never jumps it; `Track3D` memoised with stable props); the slow turn stops while it drives. On the 2D plan a `Car2D` overlay. Readout: speed, lap clock, the turn (`Turn 6` within 4 points of the apex, else `Next: Turn 7`). `SpeedTrace`: speed against distance, turn ticks, the car marked, a crosshair readout on hover. The modelled lap time beside the record, and "modelled from the track's shape, not measured". Speed colours (red → amber → pale, switchable, with a scale) on the ribbon and the plan. Turn labels lifted (`LABEL_LIFT`) so the car passes under them. `src/lib/lap.ts` holds the pure parts. Desktop and phone screenshots in the PR |
 | Deploy, smoke test, tag `v1.4.0` | | | ⬜ | |
 
 ### Phase 10: v1.3.0 ✅ released 2026-12-03 ([plan](./archive/v1.3.0/PLAN.md))

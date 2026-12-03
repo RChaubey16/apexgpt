@@ -166,7 +166,12 @@ function Circuit({
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr]">
-        <TrackView layout={layout} name={circuit.name} mode={trackMode} />
+        <TrackView
+          layout={layout}
+          name={circuit.name}
+          mode={trackMode}
+          record={facts?.lap_record ?? null}
+        />
         <div className="flex flex-col gap-4">
           {race ? (
             <RaceCard race={race} now={now} timeZone={timeZone} />

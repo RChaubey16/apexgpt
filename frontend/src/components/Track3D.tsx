@@ -10,29 +10,41 @@
  * DOM elements placed over the canvas each frame (crisp Titillium text, no
  * font loading in WebGL). Orbit controls: drag to turn, scroll or pinch to
  * zoom. A slow turn until the first touch, unless reduced motion is asked for.
+ *
+ * The animated lap (F11.2): the ribbon can wear the speed colours, and a car
+ * (a cyan marker with a fading trail) drives it, placed every frame from the
+ * lap clock's ref, so React doesn't re-render the scene as it moves. The slow
+ * turn stops while the car drives.
  */
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   BufferAttribute,
   BufferGeometry,
   DoubleSide,
   GridHelper,
   Vector3,
+  type Mesh,
   type PerspectiveCamera,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+import { lapPosition, type LapTimeline } from "@/lib/lap";
 import {
   SCENE_SIZE,
   TRACK_COLORS,
+  TRAIL_POINTS,
   cornerAnchors,
   curtain,
   kerbs,
+  pointBetween,
   ribbon,
   scenePoints,
   startLine,
+  trackWidth,
+  trailIndices,
+  writeTrail,
   type CircuitLayout,
   type Point3,
   type Strip,
@@ -59,6 +71,12 @@ export interface Track3DProps {
   /** Bumped by the parent's "Reset view" button. */
   resetKey: number;
   onContextLost?: () => void;
+  /** The speed colour (hex) of each point, or none for plain tarmac. */
+  speedColors?: string[] | null;
+  /** The animated lap: where the car is comes from `timeRef` every frame. */
+  car?: { timeline: LapTimeline; timeRef: RefObject<number> } | null;
+  /** The car is driving: no slow turn meanwhile. */
+  driving?: boolean;
 }
 
 function geometry(strip: Strip): BufferGeometry {
@@ -122,15 +140,21 @@ function Controls({
   centreY,
   autoRotate,
   resetKey,
+  driving,
 }: {
   view: CameraView;
   centreY: number;
   autoRotate: boolean;
   resetKey: number;
+  driving: boolean;
 }) {
   const { camera, gl } = useThree();
   const controls = useRef<OrbitControls | null>(null);
   const rotating = useRef(autoRotate);
+  const drivingRef = useRef(driving);
+  useEffect(() => {
+    drivingRef.current = driving;
+  }, [driving]);
 
   useEffect(() => {
     const c = new OrbitControls(camera, gl.domElement);
@@ -165,10 +189,77 @@ function Controls({
   useFrame(() => {
     const c = controls.current;
     if (!c) return;
-    c.autoRotate = rotating.current;
+    c.autoRotate = rotating.current && !drivingRef.current;
     c.update();
   });
   return null;
+}
+
+/** The car: a cyan marker with a fading trail, placed from the clock. */
+function Car({
+  points,
+  timeline,
+  timeRef,
+}: {
+  points: Point3[];
+  timeline: LapTimeline;
+  timeRef: RefObject<number>;
+}) {
+  const marker = useRef<Mesh>(null);
+  const trailMesh = useRef<Mesh>(null);
+  const trail = useRef<{ positions: Float32Array; colors: Float32Array } | null>(null);
+  const radius = trackWidth() * 0.85;
+
+  // The trail's buffers are rewritten every frame, never reallocated.
+  useEffect(() => {
+    const mesh = trailMesh.current;
+    if (!mesh) return;
+    const positions = new Float32Array((TRAIL_POINTS + 1) * 2 * 3);
+    const colors = new Float32Array((TRAIL_POINTS + 1) * 2 * 4);
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(positions, 3));
+    g.setAttribute("color", new BufferAttribute(colors, 4));
+    g.setIndex(new BufferAttribute(trailIndices(), 1));
+    const previous = mesh.geometry;
+    mesh.geometry = g;
+    previous.dispose();
+    trail.current = { positions, colors };
+    return () => {
+      trail.current = null;
+      g.dispose();
+    };
+  }, []);
+
+  useFrame(() => {
+    const at = lapPosition(timeline, timeRef.current);
+    const [x, y, z] = pointBetween(points, at.index, at.fraction);
+    marker.current?.position.set(x, y + radius * 0.6, z);
+    const mesh = trailMesh.current;
+    if (!mesh || !trail.current) return;
+    writeTrail(points, at.index, at.fraction, trail.current);
+    mesh.geometry.attributes.position.needsUpdate = true;
+    mesh.geometry.attributes.color.needsUpdate = true;
+    mesh.geometry.computeBoundingSphere();
+    // Waiting on the line, there's no trail yet.
+    mesh.visible = timeRef.current > 0;
+  });
+
+  return (
+    <>
+      <mesh ref={trailMesh} visible={false}>
+        <meshBasicMaterial
+          vertexColors
+          side={DoubleSide}
+          transparent
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh ref={marker}>
+        <sphereGeometry args={[radius, 20, 14]} />
+        <meshBasicMaterial color={TRACK_COLORS.car} />
+      </mesh>
+    </>
+  );
 }
 
 /** Places each turn's label (a DOM element) over its apex every frame. */
@@ -196,7 +287,7 @@ function LabelTracker({
   return null;
 }
 
-export default function Track3D({
+function Track3D({
   layout,
   exaggeration,
   view,
@@ -204,12 +295,15 @@ export default function Track3D({
   autoRotate,
   resetKey,
   onContextLost,
+  speedColors = null,
+  car = null,
+  driving = false,
 }: Track3DProps) {
   const scene = useMemo(() => {
     const pts = scenePoints(layout, exaggeration);
     const ys = pts.map((p) => p[1]);
     return {
-      ribbon: ribbon(pts),
+      points: pts,
       kerbs: kerbs(pts, layout.corners),
       curtain: layout.elevation.flat ? null : curtain(pts),
       start: startLine(pts),
@@ -217,6 +311,10 @@ export default function Track3D({
       centreY: (Math.min(...ys) + Math.max(...ys)) / 2,
     };
   }, [layout, exaggeration]);
+  const track = useMemo(
+    () => ribbon(scene.points, speedColors ?? undefined),
+    [scene.points, speedColors],
+  );
   const labels = useRef<(HTMLSpanElement | null)[]>([]);
 
   // Pause rendering while the view is scrolled off screen.
@@ -250,14 +348,18 @@ export default function Track3D({
         {scene.kerbs.map((k, i) => (
           <StripMesh key={i} strip={k} />
         ))}
-        <StripMesh strip={scene.ribbon} />
+        <StripMesh strip={track} />
         <StripMesh strip={scene.start} />
         <Controls
           view={view}
           centreY={scene.centreY}
           autoRotate={autoRotate}
           resetKey={resetKey}
+          driving={driving}
         />
+        {car && (
+          <Car points={scene.points} timeline={car.timeline} timeRef={car.timeRef} />
+        )}
         {showLabels && <LabelTracker anchors={scene.anchors} labels={labels} />}
       </Canvas>
       {showLabels && (
@@ -282,3 +384,7 @@ export default function Track3D({
     </div>
   );
 }
+
+/** Memoised: the page re-renders every frame while the car drives (its
+ * readout), and the scene needn't. */
+export default memo(Track3D);
