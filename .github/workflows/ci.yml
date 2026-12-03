@@ -232,11 +232,13 @@ jobs:
 
       # /health is DB-free liveness, so the backend needs no database here;
       # port 1 refuses connections, proving startup does not depend on the DB.
+      # Production needs the daily answer limit's key (F10.1): a random one.
       - name: Start containers and wait for healthy
         run: |
           docker run -d --name backend \
             -e DATABASE_URL=postgresql://ci:ci@127.0.0.1:1/ci \
             -e ENVIRONMENT=production \
+            -e ANSWER_LIMIT_SECRET="$(openssl rand -hex 32)" \
             apexgpt-backend:ci
           docker run -d --name frontend apexgpt-frontend:ci
 
