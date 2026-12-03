@@ -21,6 +21,7 @@ def test_reads_values_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOG_LEVEL", "debug")
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000, https://apexgpt.app/")
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db.example.com/apex")
+    monkeypatch.setenv("ANSWER_LIMIT_SECRET", "k" * 32)
 
     settings = Settings(_env_file=None)
 
@@ -151,3 +152,41 @@ def test_onnx_threads_default_to_one(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_onnx_threads_must_be_between_1_and_16(value: int) -> None:
     with pytest.raises(ValidationError, match="ONNX_THREADS must be between 1 and 16"):
         make_settings(onnx_threads=value)
+
+
+# --- daily answer limit (F10.1) ---
+
+
+def test_the_daily_answer_limit_defaults_to_three() -> None:
+    settings = Settings(_env_file=None, database_url="postgresql://u:p@h/db")
+    assert settings.answer_limit_per_day == 3
+    assert settings.answer_limit_secret is None
+    assert settings.answer_limit_bypass_token is None
+    assert settings.rate_limit_quota == "60/minute;2000/day"
+
+
+def test_production_needs_the_limit_secret() -> None:
+    with pytest.raises(ValidationError, match="ANSWER_LIMIT_SECRET must be set"):
+        make_settings(environment="production", answer_limit_per_day=3)
+    assert make_settings(
+        environment="production", answer_limit_per_day=3, answer_limit_secret="k" * 32
+    ).is_production
+    # No limit, no secret needed.
+    assert make_settings(environment="production", answer_limit_per_day=0)
+
+
+@pytest.mark.parametrize("field", ["answer_limit_secret", "answer_limit_bypass_token"])
+def test_limit_secrets_are_long_enough_and_blank_is_unset(field: str) -> None:
+    with pytest.raises(ValidationError, match="at least 32 characters") as caught:
+        make_settings(**{field: "short-secret-value"})
+    assert "short-secret-value" not in str(caught.value)
+    assert getattr(make_settings(**{field: "   "}), field) is None
+    value = getattr(make_settings(**{field: f"  {'k' * 32}  "}), field)
+    assert value.get_secret_value() == "k" * 32
+    assert "k" * 32 not in repr(make_settings(**{field: "k" * 32}))
+
+
+@pytest.mark.parametrize("value", [-1, 1001])
+def test_the_daily_limit_range(value: int) -> None:
+    with pytest.raises(ValidationError, match="ANSWER_LIMIT_PER_DAY"):
+        make_settings(answer_limit_per_day=value)

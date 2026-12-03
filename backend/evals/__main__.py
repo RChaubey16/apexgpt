@@ -16,6 +16,7 @@ Needs the loaded corpus, READONLY_DATABASE_URL and LLM keys from .env, like
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -296,7 +297,13 @@ def _smoke(args: argparse.Namespace, golden) -> int:  # noqa: ANN001
         raise RunError("no smoke questions (mark some with smoke: true)")
     started = datetime.now(UTC)
     print(f"Smoke test: {frontend} / {api}, {len(questions)} questions")
-    report = run_smoke(frontend, api, questions, delay=args.delay)
+    bypass = os.environ.get("ANSWER_LIMIT_BYPASS_TOKEN", "").strip() or None
+    if bypass is None:
+        print(
+            "Warning: ANSWER_LIMIT_BYPASS_TOKEN is not set, so the questions "
+            "count against this machine's daily answer limit (F10.1)"
+        )
+    report = run_smoke(frontend, api, questions, delay=args.delay, bypass_token=bypass)
     out = SMOKE_DIR / f"{started.strftime('%Y%m%dT%H%M%SZ')}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(

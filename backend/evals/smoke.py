@@ -9,14 +9,16 @@
    allowing the frontend's origin and nothing else, /api/season/current
    (F8.3) serving fresh standings from Jolpica, and /api/circuits (F9.2)
    listing the calendar, with one circuit's page carrying its 3D layout and
-   facts from the database.
+   facts from the database, and /api/quota (F10.1) reading the daily answer
+   count from the database.
 2. Answers: the golden questions marked `smoke: true`, asked through
    POST /api/chat and scored with the deterministic checks (answer values,
    tools, sources, follow-up rewrites). No LLM judge: the result is repeatable
    and costs only the answers.
 
 Questions are spaced (default 11 s) to stay under the per-IP limit of 6 answers
-a minute. Answers repeated within 24 hours come from the production cache,
+a minute. They'd use up the daily answer limit (3 a day, F10.1), so each
+carries ANSWER_LIMIT_BYPASS_TOKEN (from the environment) in the bypass header. Answers repeated within 24 hours come from the production cache,
 which the report shows. Exit code 1 when anything fails.
 """
 
@@ -36,6 +38,7 @@ TIMEOUT_SECONDS = 120.0
 DEFAULT_DELAY = 11.0  # 6 answers/minute per IP in production
 FOREIGN_ORIGIN = "https://smoke-test.invalid"
 EXCERPT_CHARS = 400
+BYPASS_HEADER = "X-Answer-Limit-Bypass"  # app/quota (F10.1)
 
 
 # --- the chat stream -----------------------------------------------------------
@@ -118,14 +121,18 @@ def ask(
     api: str,
     question: GoldenQuestion,
     clock: Callable[[], float] = time.perf_counter,
+    bypass_token: str | None = None,
 ) -> StreamResult:
+    headers = {BYPASS_HEADER: bypass_token} if bypass_token else {}
     body = {
         "question": question.question,
         "history": [{"role": m.role, "content": m.content} for m in question.history],
     }
     started = clock()
     try:
-        with client.stream("POST", f"{api}/api/chat", json=body) as response:
+        with client.stream(
+            "POST", f"{api}/api/chat", json=body, headers=headers
+        ) as response:
             if response.status_code != 200:
                 detail = response.read().decode(errors="replace")[:200]
                 result = StreamResult(error=f"HTTP {response.status_code}: {detail}")
@@ -276,6 +283,22 @@ def infra_checks(
         )
         return InfraCheck("backend /api/circuits", ok, detail)
 
+    def quota() -> InfraCheck:
+        r = client.get(f"{api}/api/quota")
+        body = _json(r)
+        limit, remaining = body.get("limit"), body.get("remaining")
+        ok = (
+            r.status_code == 200
+            and isinstance(limit, int)
+            and limit > 0
+            and isinstance(remaining, int)
+        )
+        return InfraCheck(
+            "backend /api/quota",
+            ok,
+            f"HTTP {r.status_code}, limit {limit}, remaining {remaining}",
+        )
+
     def page() -> InfraCheck:
         r = client.get(f"{frontend}/")
         return InfraCheck(
@@ -299,6 +322,7 @@ def infra_checks(
         ("CORS refuses other origins", cors_refused),
         ("backend /api/season/current", season),
         ("backend /api/circuits", circuits),
+        ("backend /api/quota", quota),
         ("frontend page", page),
         ("frontend /api/health", frontend_health),
     ):
@@ -344,6 +368,7 @@ def run_smoke(
     client: httpx.Client | None = None,
     sleep: Callable[[float], None] = time.sleep,
     progress: Callable[[str], None] = print,
+    bypass_token: str | None = None,
 ) -> SmokeReport:
     frontend, api = frontend.rstrip("/"), api.rstrip("/")
     own = client is None
@@ -356,7 +381,7 @@ def run_smoke(
         for index, question in enumerate(questions, 1):
             if index > 1 and delay:
                 sleep(delay)
-            result = ask(client, api, question)
+            result = ask(client, api, question, bypass_token=bypass_token)
             checks = check_answer(question, result.observed) if result.observed else []
             outcome = QuestionOutcome(question, result, checks)
             outcomes.append(outcome)

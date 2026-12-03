@@ -88,11 +88,12 @@ flowchart LR
 - **`query_stats` (`backend/app/tools/stats.py`):** runs SQL that the LLM writes. Postgres's own parser checks the query against allowlists, the checked tree is turned back into SQL with a row limit, and it runs in a read-only transaction as a role that can only read the four stats views.
 - **`search_f1_knowledge` (`backend/app/tools/knowledge.py`):** combines vector, full-text and article-level search with Reciprocal Rank Fusion, reranks the 10 candidates with a cross-encoder, and keeps the top 5 as sources `S1`, `S2`, … The embedding and reranking models (fastembed, ONNX) run on the API's CPU and are built into the production image.
 - **LLM providers (`backend/app/llm`):** Groq, Gemini and OpenRouter, all through the OpenAI SDK. If one fails, the next is tried.
-- **Postgres + pgvector** stores the race data from 1950 to 2025, name aliases, Wikipedia chunks with their embeddings, and feedback. Docker runs it locally; Neon runs it in production.
+- **Postgres + pgvector** stores the race data from 1950 to 2025, name aliases, Wikipedia chunks with their embeddings, feedback, and the daily answer counts. Docker runs it locally; Neon runs it in production.
 - **Season service (`backend/app/season`):** fetches the current season's standings and next race live from Jolpica-F1 and caches them for 10 minutes. If Jolpica is down, it serves the last data it fetched. The chat's own data still ends with 2025.
 - **Circuit service (`backend/app/circuits`):** a page for each circuit on the calendar. It combines the 3D track layout (JSON files generated offline by `ingestion/circuits` and loaded at startup), the race date from the season service's calendar, and the circuit's history from the database (first Grand Prix, most wins, recent winners, wins from pole, the lap record on the current layout). The history is cached per circuit, since the data ends with 2025.
 - **Ingestion (`ingestion/`):** offline pipelines that load the data. The API never writes race data or articles.
-- Per-IP rate limits apply to the chat, feedback, season and circuits endpoints. They are kept in memory, because there is one API process.
+- Per-IP rate limits apply to the chat, feedback, season, circuits and quota endpoints. They are kept in memory, because there is one API process.
+- **Daily answer limit (`backend/app/quota`):** each visitor gets 3 new answers a day (`ANSWER_LIMIT_PER_DAY`), resetting at midnight UTC. The count is in Postgres, keyed by an HMAC of the IP address (IPv6 by /64), never the address. Answers from the cache and answers that fail are given back. `GET /api/quota` returns the allowance, and the chat's `done` event says how many are left. If the count can't be reached, the answer goes ahead.
 
 ### A question's life
 
@@ -106,12 +107,14 @@ sequenceDiagram
 
   B->>A: POST /api/chat {question, history}
   A->>A: check the rate limit and the body
+  A->>P: take one of today's answers (429 at the daily limit)
   opt history sent
     A->>L: rewrite the follow-up as a standalone question
     A-->>B: question event
   end
   alt question in the answer cache
     A-->>B: replay the recorded events (no LLM, no tools)
+    A->>P: give the answer back (cached answers are free)
   else new question
     A->>P: find the drivers, teams and circuits named
     loop until the model answers (at most 3 tool rounds and 4 calls)

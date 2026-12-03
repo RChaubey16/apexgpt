@@ -3,6 +3,8 @@
 Run with: uvicorn app.main:create_app --factory
 """
 
+import logging
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -12,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app import __version__
 from app.answer import build_orchestrator
-from app.api.routes import chat, circuits, favicon, feedback, health, season
+from app.api.routes import chat, circuits, favicon, feedback, health, quota, season
 from app.circuits.layouts import load_layouts
 from app.circuits.service import CircuitService
 from app.core.config import Settings, get_settings
@@ -20,7 +22,33 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.rate_limit import RateLimiter, parse_limits
 from app.db.session import create_db_engine
+from app.quota import AnswerQuota, PostgresQuotaStore
 from app.season.service import SeasonService
+
+logger = logging.getLogger(__name__)
+
+
+def build_answer_quota(
+    settings: Settings, session_factory: sessionmaker
+) -> AnswerQuota:
+    if settings.answer_limit_secret is not None:
+        secret = settings.answer_limit_secret.get_secret_value().encode()
+    else:
+        # Production refuses to start without one (Settings); elsewhere the
+        # counts simply don't survive a restart.
+        secret = secrets.token_bytes(32)
+        if settings.answer_limit_per_day:
+            logger.warning(
+                "ANSWER_LIMIT_SECRET is not set: using a random key, so answer "
+                "counts reset when the backend restarts"
+            )
+    bypass = settings.answer_limit_bypass_token
+    return AnswerQuota(
+        PostgresQuotaStore(session_factory),
+        settings.answer_limit_per_day,
+        secret,
+        bypass.get_secret_value() if bypass is not None else None,
+    )
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -60,8 +88,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "feedback": parse_limits(settings.rate_limit_feedback),
             "season": parse_limits(settings.rate_limit_season),
             "circuits": parse_limits(settings.rate_limit_circuits),
+            "quota": parse_limits(settings.rate_limit_quota),
         }
     )
+    app.state.answer_quota = build_answer_quota(settings, app.state.session_factory)
     app.state.season_service = SeasonService(
         settings.jolpica_base_url, settings.season_cache_ttl_seconds
     )
@@ -82,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
     app.include_router(health.router)
     app.include_router(chat.router)
+    app.include_router(quota.router)
     app.include_router(feedback.router)
     app.include_router(season.router)
     app.include_router(circuits.router)

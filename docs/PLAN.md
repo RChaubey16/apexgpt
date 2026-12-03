@@ -42,6 +42,8 @@ Also decided:
 - **If the quota table can't be reached, the answer goes ahead** and the error is logged: the limit never takes the chat down.
 - **The existing per-minute limit stays** (`RATE_LIMIT_CHAT`, 6 a minute) to stop bursts.
 - **Two features:** the API first (F10.1), then the chat (F10.2).
+- **F10.1, settled with the user (2026-12-03):** a cached answer is free even when a follow-up's rewrite used the LLM first. One rule: a cached answer never counts.
+- **Also in F10.1:** an answer the visitor walks away from mid-stream still counts (the LLM ran). The backend refuses to start in production without `ANSWER_LIMIT_SECRET` while the limit is on; elsewhere a random key is used. `GET /api/quota` has its own per-minute limit (`RATE_LIMIT_QUOTA`), and the smoke test gains an infrastructure check for it (10 checks).
 
 ### Facts checked while planning (2026-11-30)
 
@@ -56,7 +58,6 @@ Also decided:
 
 ### Open questions (settled when each feature starts)
 
-- **F10.1:** whether a follow-up's rewrite step, which uses the LLM even when the answer then comes from the cache, makes that cached answer count.
 - **F10.2:** the exact wording, and where the "answers left" line sits on a phone.
 
 ---
