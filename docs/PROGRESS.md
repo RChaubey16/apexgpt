@@ -22,7 +22,7 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
 | **Health** | Production smoke test on v1.4.0: infrastructure 10/10, answers 7/8 (`multi-imola-record` fails when Gemini answers, see the open issues) · weekly encrypted backup verified by a test restore |
-| **In progress** | Nothing. Next: plan the next phase |
+| **In progress** | Phase 12 (v1.5.0, agentic RAG: self-correction) is planned, awaiting the plan's merge |
 | **Last updated** | 2026-12-04 |
 
 **What v1.4.0 adds:**
@@ -47,7 +47,7 @@ The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v140).
 
 ## Next up
 
-**Plan the next phase** in [PLAN.md](./PLAN.md) from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned). The two answer-quality issues from the v1.4.0 smoke test (fallback answers cached for 24 hours, and Gemini not finding Imola) are good candidates.
+**Phase 12**, agentic RAG: self-correction ([PLAN.md](./PLAN.md#phase-12-v150-agentic-rag-self-correction)): once the plan is merged, start with F12.1, the eval metrics and the baselines. It addresses the two answer-quality issues from the v1.4.0 smoke test (fallback answers cached for 24 hours, and Gemini not finding Imola).
 
 Before shipping a change that affects answers, run the evaluation (`python -m evals run` or `rescore`, judged by one pinned provider) and, after deploying, the production smoke test (`python -m evals smoke`).
 
@@ -56,6 +56,16 @@ Before shipping a change that affects answers, run the evaluation (`python -m ev
 ## Features
 
 Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · ✅ merged · ⛔ blocked.
+
+### Phase 12: v1.5.0, agentic RAG: self-correction ⬜ planned ([plan](./PLAN.md#phase-12-v150-agentic-rag-self-correction))
+
+| Feature | Branch | PR | Status | Notes |
+|---|---|---|---|---|
+| F12.1 Eval metrics and baselines | `feature/agent-eval-metrics` | | ⬜ | |
+| F12.2 Empty-result recovery | `feature/empty-result-recovery` | | ⬜ | |
+| F12.3 Cache only grounded answers | `feature/grounded-answer-cache` | | ⬜ | |
+| F12.4 Name lookup tool (conditional) | `feature/lookup-names-tool` | | ⬜ | Built only if F12.2's eval shows it's needed |
+| Deploy, smoke test, tag `v1.5.0` | | | ⬜ | |
 
 ### Phase 11: v1.4.0 ✅ released 2026-12-04 ([plan](./archive/v1.4.0/PLAN.md))
 
