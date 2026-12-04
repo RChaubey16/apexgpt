@@ -67,12 +67,16 @@ Phase 10 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.
 
 ---
 
+## Shipped in v1.4.0
+
+Phase 11 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.4.0), [plan](./archive/v1.4.0/PLAN.md)):
+- **An animated lap** on each circuit page: press Play and a stylised F1 car drives the 3D track (or the 2D plan without WebGL) at ×4 or in real time, braking for the corners and flat out on the straights. A readout shows its speed, the lap clock and the turn it's at.
+- **A speed model:** each circuit's speeds are modelled from the track's shape, with one car calibrated against the real lap records (every modelled lap within ±4.8%). The page says so: modelled, not measured. The modelled lap time sits beside the record.
+- **Speed colours and a speed trace:** the track can be coloured by speed, with a scale, and a trace under it plots speed against distance with the turns and the car marked.
+
+---
+
 ## Planned
-
-### Phase 11: an animated lap (v1.4.0)
-
-Planned in [PLAN.md](./PLAN.md#phase-11-v140-an-animated-lap):
-- **An animated lap** on each circuit's 3D track: a car driving it at a speed modelled from the track's shape (calibrated against the real lap records; F1's own speed data now needs an F1 account), with a live readout of its speed and the turn it's at.
 
 ### Not scheduled yet
 

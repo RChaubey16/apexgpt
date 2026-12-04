@@ -17,13 +17,16 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 
 | | |
 |---|---|
-| **Version** | [v1.3.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.3.0): a daily answer limit (released 2026-12-03) · [v1.2.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.2.0), circuits in 3D (2026-11-30) · [v1.1.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.1.0), a new look and the current season (2026-11-27) · [v1.0.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.0.0), the MVP (2026-11-26) |
+| **Version** | [v1.4.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.4.0): an animated lap (released 2026-12-04) · [v1.3.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.3.0), a daily answer limit (2026-12-03) · [v1.2.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.2.0), circuits in 3D (2026-11-30) · [v1.1.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.1.0), a new look and the current season (2026-11-27) · [v1.0.0](https://github.com/RChaubey16/apexgpt/releases/tag/v1.0.0), the MVP (2026-11-26) |
 | **Live** | https://apexgpt.ruturaj.xyz · API https://apexgpt-api.ruturaj.xyz |
 | **Hosting** | Coolify on one VPS (backend 768 MB / 1 CPU, frontend 384 MB) · Neon Postgres 18 + pgvector (~80 MB of the 1 GB free tier) |
 | **Data** | Seasons 1950–2025: Jolpica-F1 statistics, 14,581 chunks from ~2,350 Wikipedia articles |
-| **Health** | Production smoke test PASS on v1.3.0 (infrastructure 10/10, answers 8/8) · weekly encrypted backup verified by a test restore |
-| **In progress** | Phase 11 (v1.4.0, an animated lap): F11.1 is merged; F11.2, the animation, is in review. Then the v1.4.0 release |
-| **Last updated** | 2026-12-03 |
+| **Health** | Production smoke test on v1.4.0: infrastructure 10/10, answers 7/8 (`multi-imola-record` fails when Gemini answers, see the open issues) · weekly encrypted backup verified by a test restore |
+| **In progress** | Nothing. Next: plan the next phase |
+| **Last updated** | 2026-12-04 |
+
+**What v1.4.0 adds:**
+- An animated lap on every circuit page: a car drives the 3D track at a speed modelled from its shape, with live speed, lap clock and turn, speed colours and a speed trace.
 
 **What v1.3.0 adds:**
 - A daily answer limit: 3 new answers per visitor a day (cached answers are free), with the allowance shown under the chat's input.
@@ -40,13 +43,11 @@ Related: [PLAN.md](./PLAN.md) (the features being built now) · [FEATURES.md](./
 - Follow-ups, corrected false premises, and declined out-of-scope questions.
 - A streaming chat UI with local history, copy and feedback.
 
-The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v130).
+The full list is in [FEATURES.md](./FEATURES.md#shipped-in-v140).
 
 ## Next up
 
-**Finish Phase 11** ([PLAN.md](./PLAN.md#phase-11-v140-an-animated-lap)): after F11.2 merges, deploy, run the smoke test and tag `v1.4.0`.
-
-After Phase 11, plan the next phase from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned).
+**Plan the next phase** in [PLAN.md](./PLAN.md) from the open issues below (especially the ⭐ ones) and the planned features in [FEATURES.md](./FEATURES.md#planned). The two answer-quality issues from the v1.4.0 smoke test (fallback answers cached for 24 hours, and Gemini not finding Imola) are good candidates.
 
 Before shipping a change that affects answers, run the evaluation (`python -m evals run` or `rescore`, judged by one pinned provider) and, after deploying, the production smoke test (`python -m evals smoke`).
 
@@ -56,13 +57,13 @@ Before shipping a change that affects answers, run the evaluation (`python -m ev
 
 Work since v1.0.0. Status: ⬜ planned · 🟡 in progress · 🔍 PR raised · ✅ merged · ⛔ blocked.
 
-### Phase 11: v1.4.0, an animated lap 🟡 in progress ([plan](./PLAN.md#phase-11-v140-an-animated-lap))
+### Phase 11: v1.4.0 ✅ released 2026-12-04 ([plan](./archive/v1.4.0/PLAN.md))
 
 | Feature | Branch | PR | Status | Notes |
 |---|---|---|---|---|
 | F11.1 Modelled lap speeds | `feature/lap-speed-model` | #80 | ✅ | `ingestion/circuits/speed.py`: a quasi-steady-state lap (corner speed from the radius, a forward pass for power/grip/drag, a backward pass for braking; elevation ignored) with one `Car` for every circuit, fitted by `python -m circuits --calibrate` (smallest worst error) to the 22 lap records in `circuits/records.py` (copied from the live API, 2026-12-03). Every lap within ±4.8% (RMS 2.8%), top ≈ 334 km/h; each circuit's slowest point at its slowest corner. Layouts schema 2: `lap: {lap_time_ms, speeds_kph}`, the 23 files regenerated (~310 KB); the backend accepts only v2; the smoke test checks the circuit page carries the lap |
-| F11.2 Animated lap | `feature/animated-lap` | #81 | 🔍 | A Play button (the car waits on the line; never on its own), ×4 or real time. In 3D a stylised cyan F1 car (boxes and wheels, no model file: `src/lib/car.ts`; real proportions drawn 4 track widths long, facing along the track and pitching with the climbs, lit on its own while the track stays unlit) with a fading trail, placed every frame from a ref (`useLapClock`, capped frames so a background tab never jumps it; `Track3D` memoised with stable props); the slow turn stops while it drives. On the 2D plan a `Car2D` overlay. Readout: speed, lap clock, the turn (`Turn 6` within 4 points of the apex, else `Next: Turn 7`). `SpeedTrace`: speed against distance, turn ticks, the car marked, a crosshair readout on hover. The modelled lap time beside the record, and "modelled from the track's shape, not measured". Speed colours (red → amber → pale, switchable, with a scale) on the ribbon and the plan. Turn labels lifted (`LABEL_LIFT`) so the car passes under them. `src/lib/lap.ts` holds the pure parts. Desktop and phone screenshots in the PR |
-| Deploy, smoke test, tag `v1.4.0` | | | ⬜ | |
+| F11.2 Animated lap | `feature/animated-lap` | #81 | ✅ | A Play button (the car waits on the line; never on its own), ×4 or real time. In 3D a stylised cyan F1 car (boxes and wheels, no model file: `src/lib/car.ts`; real proportions drawn 4 track widths long, facing along the track and pitching with the climbs, lit on its own while the track stays unlit) with a fading trail, placed every frame from a ref (`useLapClock`, capped frames so a background tab never jumps it; `Track3D` memoised with stable props); the slow turn stops while it drives. On the 2D plan a `Car2D` overlay. Readout: speed, lap clock, the turn (`Turn 6` within 4 points of the apex, else `Next: Turn 7`). `SpeedTrace`: speed against distance, turn ticks, the car marked, a crosshair readout on hover. The modelled lap time beside the record, and "modelled from the track's shape, not measured". Speed colours (red → amber → pale, switchable, with a scale) on the ribbon and the plan. Turn labels lifted (`LABEL_LIFT`) so the car passes under them. `src/lib/lap.ts` holds the pure parts. Desktop and phone screenshots in the PR |
+| Deploy, smoke test, tag `v1.4.0` | | | ✅ | Deployed 2026-12-04; smoke test 10/10 and 7/8, with the bypass (the count stayed at 0); the live Yas Marina page carries the modelled lap. `multi-imola-record` failed on both runs (the second after a redeploy that cleared the cache), freshly answered by Gemini each time (Groq likely rate-limited): not a Phase 11 regression, see the open issues; [release](https://github.com/RChaubey16/apexgpt/releases/tag/v1.4.0) |
 
 ### Phase 10: v1.3.0 ✅ released 2026-12-03 ([plan](./archive/v1.3.0/PLAN.md))
 
@@ -106,6 +107,7 @@ Carried over from the MVP (each tag is the feature where the issue was found). �
 
 ### Answer quality
 - ⭐ **The answer cache keeps fallback answers for 24 hours.** In the v1.1.0 smoke test, `multi-imola-record` was answered by the OpenRouter fallback while Groq was rate-limited: its SQL found no Imola winners, and that wrong answer was then served from the cache until the backend restarted. Cache fallback answers for a short time (or not at all), or only cache answers whose tools succeeded with rows. *(v1.1.0)*
+- ⭐ **Gemini doesn't find Imola.** In the v1.4.0 smoke test, with every answer coming from Gemini, `multi-imola-record` ("Who has won the most races at the circuit where Ayrton Senna died?") failed on two fresh runs: "The statistics database does not contain race results for the Imola Circuit". It passes when Groq answers (expected: Michael Schumacher, 7). Probably the query looks for "Imola" while the circuit is stored under its full name (Autodromo Enzo e Dino Ferrari), and the model doesn't retry. Not yet checked against the SQL it ran. Give the stats views or the prompt circuit aliases (Imola, Monza, Silverstone…), or tell the model to retry an empty circuit lookup with `ILIKE` on the location. *(v1.4.0)*
 - ⭐ **No before/after measurement of the F6.3 tuning yet.** The eval judge grades differently by provider: on identical answers, 7 of 54 verdicts changed between Groq (strict) and Gemini (lenient). Runs judged through the fallback chain can't be compared, which is why the judge is now pinned. Re-judge both runs with one pinned provider when its quota allows: `python -m evals rescore <run> --judge-provider groq` on `data/eval/runs/20261126T031244Z-baseline` and `…T034345Z-tuned`. *(F6.3)*
 - ⭐ **Fallback "echo".** After a provider switch mid-answer, a model can repeat our flattened tool history as its answer (nemotron answered "I called query_stats with {…}."). `prepare_messages` in `backend/app/llm/client.py` writes other providers' tool calls as "I called X with Y."; rephrase or summarise, and test on all three providers. *(F3.3/F6.3)*
 - **Prompt rules not checked live yet.** Two rules from F6.3 haven't been run against a live model:
