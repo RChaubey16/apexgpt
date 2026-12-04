@@ -78,6 +78,13 @@ Phase 11 ([release notes](https://github.com/RChaubey16/apexgpt/releases/tag/v1.
 
 ## Planned
 
+### Phase 12: agentic RAG, self-correction (v1.5.0)
+
+Planned in [PLAN.md](./PLAN.md#phase-12-v150-agentic-rag-self-correction):
+- **Answers that correct themselves:** when a statistics query finds nothing because a name didn't match (e.g. "Imola" for the Autodromo Enzo e Dino Ferrari), the answer gets the right name and tries again, whichever AI provider is answering.
+- **Only grounded answers are cached,** so an answer that found nothing isn't repeated to other visitors for a day.
+- **Measured:** every change is checked against the 100-question golden set, before and after.
+
 ### Not scheduled yet
 
 When one of these is picked up, it's planned in [PLAN.md](./PLAN.md) and tracked in [PROGRESS.md](./PROGRESS.md#features) ([WORKFLOW.md](./WORKFLOW.md)).
